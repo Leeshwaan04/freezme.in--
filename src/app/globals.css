@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #faf7f2;
+  --color-surface: #ffffff;
+  --color-sand: #f3ece1;
+  --color-border-archival: #e5ddd0;
+  --color-ink: #141312;
+  --color-ink-muted: #5a544c;
+  --color-terracotta: #d94e28;
+  --color-terracotta-hover: #b93d1b;
+  --color-indigo-dusk: #1a2130;
+  --color-saffron: #c98a2c;
+  --color-sage: #236b4e;
+  --color-sage-soft: #e6f4ee;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background-color: #faf7f2;
+  color: #141312;
+  font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+/* Subtle warm alabaster paper grain & dusk editorial atmosphere */
+.editorial-paper-bg {
+  background-color: #faf7f2;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 85% -5%, rgba(217, 78, 40, 0.08), transparent 60%),
+    radial-gradient(ellipse 70% 45% at 10% 15%, rgba(201, 138, 44, 0.07), transparent 55%);
+}
+
+.dusk-concierge-bg {
+  background-color: #1a2130;
+  background-image:
+    radial-gradient(ellipse 90% 60% at 95% 0%, rgba(217, 78, 40, 0.18), transparent 55%),
+    radial-gradient(ellipse 60% 60% at 0% 100%, rgba(201, 138, 44, 0.14), transparent 55%);
+}
+
+.font-serif-display {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+}
+
+.font-mono-data {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-editorial-enter {
+  animation: fadeSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Custom hairline focus states */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #d94e28;
+  outline-offset: 2px;
+}
+
+/* Custom range slider for Bombay Dusk aesthetic */
+input[type="range"].dusk-range {
+  accent-color: #d94e28;
+}

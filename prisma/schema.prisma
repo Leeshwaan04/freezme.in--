@@ -1,0 +1,479 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CONSUMER
+  PARTNER
+  ADMIN
+}
+
+enum ExperienceCategory {
+  MOVIES
+  EVENTS
+  DINING
+  SPORTS
+  STAYS
+  ACTIVITIES
+}
+
+enum PriceTier {
+  BUDGET
+  MID
+  PREMIUM
+}
+
+enum BookingMethod {
+  UNIFIED_CHECKOUT
+  PARTNER_REDIRECT
+  DIRECT_REQUEST
+}
+
+enum AdapterType {
+  DIRECT_MERCHANT
+  AUTHORIZED_API
+  AFFILIATE
+  MANUAL_FEED
+}
+
+enum SupplyStage {
+  STAGE_1_DIRECT
+  STAGE_2_AFFILIATE
+  STAGE_3_ENTERPRISE
+}
+
+enum PartnerStatus {
+  ACTIVE
+  DEGRADED
+  PAUSED
+}
+
+enum BookingStatus {
+  INITIATED
+  HOLD_RESERVED
+  PAYMENT_AUTHORIZED
+  CONFIRMED
+  CANCELLED
+  REFUNDED
+  EXPIRED
+  FAILED
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  REFUNDED
+  FAILED
+}
+
+enum RefundStatus {
+  REQUESTED
+  PROCESSED
+  REJECTED
+}
+
+enum LedgerEntryType {
+  EARN
+  REDEEM
+  BONUS
+}
+
+enum PlanStatus {
+  VOTING
+  LOCKED
+  BOOKED
+}
+
+enum VoteSentiment {
+  UP
+  LOVE
+  VETO
+}
+
+enum GraphRelationType {
+  PAIRS_BEFORE
+  PAIRS_AFTER
+  SIMILAR_VIBE
+  SAME_NEIGHBORHOOD
+}
+
+model User {
+  id                String                     @id @default(cuid())
+  email             String                     @unique
+  name              String
+  passwordHash      String
+  role              UserRole                   @default(CONSUMER)
+  phone                String?
+  passportProActive    Boolean                    @default(false)
+  passportProExpiresAt DateTime?
+  partnerId            String?
+  partner           PartnerIntegration?        @relation(fields: [partnerId], references: [id])
+  sessions          Session[]
+  preferenceProfile CustomerPreferenceProfile?
+  passportEntries   PassportLedger[]
+  bookings          Booking[]
+  itineraries       Itinerary[]
+  groupPlans        GroupPlan[]
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model CustomerPreferenceProfile {
+  id                     String   @id @default(cuid())
+  userId                 String   @unique
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferredMoods         String[]
+  preferredCategories    String[]
+  preferredNeighborhoods String[]
+  minBudgetInr           Int      @default(800)
+  maxBudgetInr           Int      @default(3500)
+  preferredRadiusKm      Float    @default(10)
+  typicalGroupSize       Int      @default(2)
+  tasteSignals           Json     @default("{}")
+  updatedAt              DateTime @updatedAt
+}
+
+model PassportLedger {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookingId   String?
+  pointsDelta Int
+  type        LedgerEntryType
+  category    String
+  description String
+  createdAt   DateTime        @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model PartnerIntegration {
+  id                    String              @id @default(cuid())
+  code                  String              @unique
+  name                  String
+  adapterType           AdapterType
+  supplyStage           SupplyStage
+  status                PartnerStatus       @default(ACTIVE)
+  supportsSearch        Boolean             @default(true)
+  supportsAvailability  Boolean             @default(true)
+  supportsPricing       Boolean             @default(true)
+  supportsCreateBooking Boolean             @default(false)
+  supportsCancelBooking Boolean             @default(false)
+  commissionBps         Int                 @default(1200)
+  avgLatencyMs          Int                 @default(140)
+  lastHealthCheckAt     DateTime            @default(now())
+  config                Json                @default("{}")
+  catalogExperiences    ExperienceCatalog[]
+  liveSlots             LiveInventorySlot[]
+  bookings              Booking[]
+  users                 User[]
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+}
+
+/// Tier 1: Canonical Catalog Data (slow-changing discovery metadata)
+model ExperienceCatalog {
+  id                   String                @id @default(cuid())
+  freezmeId            String                @unique
+  slug                 String                @unique
+  title                String
+  subtitle             String
+  description          String
+  category             ExperienceCategory
+  subcategory          String
+  moodTags             String[]
+  vibeKeywords         String[]
+  city                 String                @default("Mumbai")
+  neighborhood         String
+  address              String
+  latitude             Float
+  longitude            Float
+  imageUrl             String
+  galleryUrls          String[]
+  durationMinutes      Int                   @default(120)
+  indicativePriceInr   Int
+  priceTier            PriceTier             @default(MID)
+  minGroupSize         Int                   @default(1)
+  maxGroupSize         Int                   @default(10)
+  bookingMethod        BookingMethod         @default(UNIFIED_CHECKOUT)
+  cancellationPolicy   String
+  refundableUntilHours Int                   @default(24)
+  rating               Float                 @default(4.6)
+  reviewCount          Int                   @default(0)
+  isFeatured           Boolean               @default(false)
+  primaryPartnerId     String
+  primaryPartner       PartnerIntegration    @relation(fields: [primaryPartnerId], references: [id])
+  externalSupplierRef  String
+  catalogUpdatedAt     DateTime              @default(now())
+  liveSlots            LiveInventorySlot[]
+  bookings             Booking[]
+  itineraryStops       ItineraryStop[]
+  groupPlanItems       GroupPlanItem[]
+  outgoingEdges        ExperienceGraphEdge[] @relation("EdgeFrom")
+  incomingEdges        ExperienceGraphEdge[] @relation("EdgeTo")
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  @@index([city, category])
+  @@index([neighborhood])
+}
+
+model ExperienceGraphEdge {
+  id               String            @id @default(cuid())
+  fromExperienceId String
+  toExperienceId   String
+  fromExperience   ExperienceCatalog @relation("EdgeFrom", fields: [fromExperienceId], references: [id], onDelete: Cascade)
+  toExperience     ExperienceCatalog @relation("EdgeTo", fields: [toExperienceId], references: [id], onDelete: Cascade)
+  relationType     GraphRelationType
+  weight           Float             @default(1.0)
+  reason           String
+
+  @@unique([fromExperienceId, toExperienceId, relationType])
+}
+
+/// Tier 2: High-churn Live Inventory & Supplier Offers (never treated as static catalog)
+model LiveInventorySlot {
+  id                  String             @id @default(cuid())
+  experienceId        String
+  experience          ExperienceCatalog  @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  partnerId           String
+  partner             PartnerIntegration @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  supplierDisplayName String
+  supplierProductRef  String
+  slotLabel           String
+  startsAt            DateTime
+  endsAt              DateTime
+  basePriceInr        Int
+  convenienceFeeInr   Int                @default(0)
+  offerLabel          String?
+  discountInr         Int                @default(0)
+  finalPriceInr       Int
+  availableUnits      Int
+  seatSummary         String?
+  bookingChannel      String             @default("UNIFIED_API")
+  affiliateUrl        String?
+  lastSyncedAt        DateTime           @default(now())
+  expiresAt           DateTime
+  bookings            Booking[]
+  itineraryStops      ItineraryStop[]
+
+  @@index([experienceId, startsAt])
+  @@index([partnerId])
+}
+
+/// Tier 3: Immutable Transactional & Orchestration Data
+model Booking {
+  id                     String               @id @default(cuid())
+  freezmeBookingCode     String               @unique
+  idempotencyKey         String               @unique
+  userId                 String
+  user                   User                 @relation(fields: [userId], references: [id])
+  experienceId           String
+  experience             ExperienceCatalog    @relation(fields: [experienceId], references: [id])
+  slotId                 String?
+  slot                   LiveInventorySlot?   @relation(fields: [slotId], references: [id])
+  partnerId              String
+  partner                PartnerIntegration   @relation(fields: [partnerId], references: [id])
+  partnerBookingRef      String?
+  status                 BookingStatus        @default(INITIATED)
+  quantity               Int                  @default(2)
+  unitPriceInr           Int
+  convenienceFeeInr      Int                  @default(0)
+  discountInr            Int                  @default(0)
+  passportPointsRedeemed Int                  @default(0)
+  passportDiscountInr    Int                  @default(0)
+  totalPaidInr           Int
+  commissionInr          Int                  @default(0)
+  netPartnerPayoutInr    Int                  @default(0)
+  holdExpiresAt          DateTime
+  confirmedAt            DateTime?
+  cancelledAt            DateTime?
+  cancellationReason     String?
+  guestNotes             String?
+  payments               PaymentTransaction[]
+  refunds                RefundRecord[]
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([partnerId, status])
+}
+
+model PaymentTransaction {
+  id               String        @id @default(cuid())
+  bookingId        String
+  booking          Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  gateway          String        @default("RAZORPAY_SIM")
+  gatewayOrderId   String
+  gatewayPaymentId String?
+  amountInr        Int
+  status           PaymentStatus @default(PENDING)
+  rawPayload       Json          @default("{}")
+  createdAt        DateTime      @default(now())
+
+  @@index([bookingId])
+}
+
+model RefundRecord {
+  id          String       @id @default(cuid())
+  bookingId   String
+  booking     Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  amountInr   Int
+  status      RefundStatus @default(REQUESTED)
+  reason      String
+  processedAt DateTime?
+  createdAt   DateTime     @default(now())
+
+  @@index([bookingId])
+}
+
+model Coupon {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  title          String
+  discountType   String   @default("FLAT")
+  discountValue  Int
+  maxDiscountInr Int      @default(500)
+  minSpendInr    Int      @default(1000)
+  isActive       Boolean  @default(true)
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+}
+
+model Itinerary {
+  id                String          @id @default(cuid())
+  title             String
+  prompt            String
+  city              String          @default("Mumbai")
+  mood              String?
+  partySize         Int             @default(2)
+  budgetInr         Int             @default(5000)
+  estimatedTotalInr Int
+  llmProvider       String          @default("experience-graph")
+  isLiveVerified    Boolean         @default(false)
+  summary           String
+  userId            String?
+  user              User?           @relation(fields: [userId], references: [id])
+  stops             ItineraryStop[]
+  groupPlans        GroupPlan[]
+  createdAt         DateTime        @default(now())
+}
+
+model ItineraryStop {
+  id               String             @id @default(cuid())
+  itineraryId      String
+  itinerary        Itinerary          @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  stepOrder        Int
+  timeLabel        String
+  roleLabel        String
+  experienceId     String
+  experience       ExperienceCatalog  @relation(fields: [experienceId], references: [id])
+  slotId           String?
+  slot             LiveInventorySlot? @relation(fields: [slotId], references: [id])
+  estimatedCostInr Int
+  rationale        String
+
+  @@index([itineraryId, stepOrder])
+}
+
+model GroupPlan {
+  id                 String                 @id @default(cuid())
+  slug               String                 @unique
+  title              String
+  city               String                 @default("Mumbai")
+  neighborhood       String?
+  targetDateLabel    String
+  budgetPerPersonInr Int
+  partySize          Int                    @default(4)
+  isOpenMeetup       Boolean                @default(false)
+  meetupVibe         String?
+  creatorUserId      String?
+  creatorUser        User?                  @relation(fields: [creatorUserId], references: [id])
+  creatorName        String
+  itineraryId        String?
+  itinerary          Itinerary?             @relation(fields: [itineraryId], references: [id])
+  status             PlanStatus             @default(VOTING)
+  items              GroupPlanItem[]
+  participants       GroupPlanParticipant[]
+  createdAt          DateTime               @default(now())
+}
+
+model GroupPlanParticipant {
+  id            String    @id @default(cuid())
+  groupPlanId   String
+  groupPlan     GroupPlan @relation(fields: [groupPlanId], references: [id], onDelete: Cascade)
+  userId        String?
+  guestName     String
+  guestKey      String
+  introNote     String?
+  seatsReserved Int       @default(1)
+  createdAt     DateTime  @default(now())
+
+  @@unique([groupPlanId, guestKey])
+  @@index([groupPlanId])
+}
+
+model GroupPlanItem {
+  id            String            @id @default(cuid())
+  groupPlanId   String
+  groupPlan     GroupPlan         @relation(fields: [groupPlanId], references: [id], onDelete: Cascade)
+  experienceId  String
+  experience    ExperienceCatalog @relation(fields: [experienceId], references: [id])
+  timeSlotLabel String
+  notes         String?
+  addedBy       String
+  votes         GroupPlanVote[]
+
+  @@index([groupPlanId])
+}
+
+model GroupPlanVote {
+  id              String        @id @default(cuid())
+  groupPlanItemId String
+  groupPlanItem   GroupPlanItem @relation(fields: [groupPlanItemId], references: [id], onDelete: Cascade)
+  voterName       String
+  voterKey        String
+  sentiment       VoteSentiment
+  comment         String?
+  createdAt       DateTime      @default(now())
+
+  @@unique([groupPlanItemId, voterKey])
+}
+
+model SearchLog {
+  id           String   @id @default(cuid())
+  queryText    String
+  moodFilter   String?
+  maxBudgetInr Int?
+  radiusKm     Float?
+  resultCount  Int
+  source       String   @default("SEARCH_BAR")
+  userId       String?
+  createdAt    DateTime @default(now())
+}
+
+model EarlyAccessLead {
+  id                    String   @id @default(cuid())
+  email                 String   @unique
+  name                  String
+  preferredNeighborhood String?
+  primaryMood           String?
+  createdAt             DateTime @default(now())
+}
