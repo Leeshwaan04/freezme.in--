@@ -185,6 +185,7 @@ export interface GroupPlanParticipantData {
   groupPlanId: string;
   guestName: string;
   guestKey: string;
+  guestEmail?: string | null;
   introNote: string | null;
   seatsReserved: number;
   createdAt: string;
@@ -201,6 +202,7 @@ export interface GroupPlanData {
   partySize: number;
   isOpenMeetup?: boolean;
   meetupVibe?: string | null;
+  meetingPointNote?: string | null;
   creatorName: string;
   itineraryId: string | null;
   status: "VOTING" | "LOCKED" | "BOOKED";
@@ -407,6 +409,7 @@ export interface AdminOverviewResponse {
     source: string;
     createdAt: string;
   }>;
+  analyticsFunnel?: Record<string, number>;
 }
 
 export function formatInr(amount: number): string {

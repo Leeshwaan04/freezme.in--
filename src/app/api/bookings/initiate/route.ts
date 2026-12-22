@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { initiateBookingHold } from "@/lib/bookings/orchestrator";
+import { recordAnalyticsEvent } from "@/lib/analytics/track";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
 
 const initiateSchema = z.object({
@@ -44,6 +45,19 @@ export async function POST(req: Request) {
       ...parsed.data,
       userId: user.id,
     });
+
+    if (!result.idempotentReplay) {
+      void recordAnalyticsEvent({
+        eventName: "CHECKOUT_HOLD_RESERVED",
+        path: "/api/bookings/initiate",
+        userId: user.id,
+        meta: {
+          bookingId: result.booking.id,
+          experienceId: result.booking.experienceId,
+          totalPaidInr: result.booking.totalPaidInr,
+        },
+      });
+    }
 
     return NextResponse.json(result, { status: result.idempotentReplay ? 200 : 201 });
   } catch (error) {

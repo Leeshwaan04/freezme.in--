@@ -1202,6 +1202,7 @@ async function main() {
       partySize: 6,
       isOpenMeetup: true,
       meetupVibe: "Solo-Friendly · New in Mumbai & Creators",
+      meetingPointNote: "Subko Courtyard main coffee bar table near Pali Mala gate, Bandra West",
       creatorUserId: consumer.id,
       creatorName: "Aarav Mehta",
       status: PlanStatus.VOTING,
@@ -1242,6 +1243,7 @@ async function main() {
       partySize: 8,
       isOpenMeetup: true,
       meetupVibe: "Solo-Friendly · Adrenaline & Stand-Up Crew",
+      meetingPointNote: "Ajmera IndiKarting paddock check-in desk, Lower Parel Mill Compound",
       creatorName: "Nisha Verma",
       status: PlanStatus.VOTING,
       items: {
@@ -1288,6 +1290,7 @@ async function main() {
       partySize: 6,
       isOpenMeetup: true,
       meetupVibe: "Solo-Friendly · Morning Outdoors & Chai",
+      meetingPointNote: "Jetty No. 4 check-in booth opposite Taj Palace Waterfront, Colaba",
       creatorName: "Kabir Sen",
       status: PlanStatus.VOTING,
       items: {

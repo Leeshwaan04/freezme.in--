@@ -22,6 +22,7 @@ import {
   Layers,
   UserPlus,
   Calendar,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { SupplierCompareDrawer } from "@/components/SupplierCompareDrawer";
@@ -132,12 +133,16 @@ interface HomeExperienceOSProps {
   initialItinerary: ItineraryData | null;
   initialExperiences: DiscoveredExperience[];
   initialOpenTables?: GroupPlanData[];
+  initialPrompt?: string;
+  initialQuery?: string;
 }
 
 export function HomeExperienceOS({
   initialItinerary,
   initialExperiences,
   initialOpenTables = [],
+  initialPrompt,
+  initialQuery,
 }: HomeExperienceOSProps) {
   const router = useRouter();
   const { user } = useAuth();
@@ -146,7 +151,7 @@ export function HomeExperienceOS({
 
   // AI Concierge state
   const [prompt, setPrompt] = useState(
-    "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000"
+    initialPrompt || "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000"
   );
   const [partySize, setPartySize] = useState(2);
   const [budgetInr, setBudgetInr] = useState(5000);
@@ -160,7 +165,7 @@ export function HomeExperienceOS({
   // Discovery state
   const [experiences, setExperiences] = useState<DiscoveredExperience[]>(initialExperiences);
   const [loadingDiscover, setLoadingDiscover] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialQuery || "");
   const [selectedMood, setSelectedMood] = useState<string>("ALL");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [selectedNeighborhood, setSelectedNeighborhood] = useState<string>("All Mumbai");
@@ -976,6 +981,10 @@ export function HomeExperienceOS({
                       <span className="font-mono-data border border-[#236B4E]/30 bg-[#E6F4EE] px-2 py-0.5 text-[10px] font-bold uppercase text-[#236B4E]">
                         {spotsLeft > 0 ? `${spotsLeft} seats open` : "Table Full"}
                       </span>
+                      <span className="inline-flex items-center gap-1 font-mono-data text-[10px] uppercase text-[#236B4E]">
+                        <ShieldCheck className="h-3 w-3" />
+                        Public Venue
+                      </span>
                       <span className="font-mono-data text-xs font-semibold text-[#141312]">
                         {filledSeats}/{table.partySize} joined
                       </span>
@@ -986,7 +995,12 @@ export function HomeExperienceOS({
                         {table.meetupVibe || "Solo-Friendly Mumbai Meetup"}
                       </p>
                       <h3 className="font-serif-display mt-0.5 text-2xl leading-tight text-[#141312]">
-                        {table.title}
+                        <Link
+                          href={`/plans/${table.slug}`}
+                          className="hover:text-[#D94E28] transition"
+                        >
+                          {table.title}
+                        </Link>
                       </h3>
                       <p className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#5A544C]">
                         <span className="inline-flex items-center gap-1">
@@ -998,6 +1012,11 @@ export function HomeExperienceOS({
                           {table.neighborhood || leadExp?.neighborhood || "Mumbai"}
                         </span>
                       </p>
+                      {table.meetingPointNote && (
+                        <p className="mt-1.5 text-[11px] text-[#236B4E] line-clamp-1">
+                          Meet: {table.meetingPointNote}
+                        </p>
+                      )}
                     </div>
 
                     {/* Seat Roster Preview */}
@@ -1348,7 +1367,10 @@ export function HomeExperienceOS({
               >
                 <div>
                   {/* Image + Badges */}
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1A2130]">
+                  <Link
+                    href={`/experiences/${exp.slug}`}
+                    className="relative block aspect-[4/3] w-full overflow-hidden bg-[#1A2130]"
+                  >
                     <Image
                       src={exp.imageUrl}
                       alt={exp.title}
@@ -1385,7 +1407,7 @@ export function HomeExperienceOS({
                         </span>
                       </div>
                     )}
-                  </div>
+                  </Link>
 
                   {/* Body */}
                   <div className="p-4 sm:p-5 space-y-2.5">
@@ -1401,7 +1423,12 @@ export function HomeExperienceOS({
                     </div>
 
                     <h3 className="font-serif-display text-2xl leading-snug text-[#141312]">
-                      {exp.title}
+                      <Link
+                        href={`/experiences/${exp.slug}`}
+                        className="hover:text-[#D94E28] transition"
+                      >
+                        {exp.title}
+                      </Link>
                     </h3>
                     <p className="text-xs leading-relaxed text-[#5A544C] line-clamp-2">
                       {exp.subtitle}

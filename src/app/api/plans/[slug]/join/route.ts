@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { recordAnalyticsEvent } from "@/lib/analytics/track";
+import { sendTransactionalEmail } from "@/lib/notifications/email";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
 
 const joinSchema = z.object({
   guestName: z.string().min(2).max(60),
+  guestEmail: z.string().email().optional().or(z.literal("")),
   introNote: z.string().max(180).optional(),
   seatsReserved: z.number().int().min(1).max(3).default(1),
 });
@@ -56,6 +59,8 @@ export async function POST(
       );
     }
 
+    const guestEmail = parsed.data.guestEmail?.trim() || user?.email || null;
+
     await prisma.groupPlanParticipant.upsert({
       where: {
         groupPlanId_guestKey: {
@@ -65,6 +70,7 @@ export async function POST(
       },
       update: {
         guestName,
+        guestEmail,
         introNote: parsed.data.introNote?.trim() || null,
         seatsReserved: parsed.data.seatsReserved,
       },
@@ -73,10 +79,31 @@ export async function POST(
         userId: user?.id ?? null,
         guestName,
         guestKey,
+        guestEmail,
         introNote: parsed.data.introNote?.trim() || null,
         seatsReserved: parsed.data.seatsReserved,
       },
     });
+
+    void recordAnalyticsEvent({
+      eventName: "OPEN_TABLE_JOINED",
+      path: `/plans/${plan.slug}`,
+      userId: user?.id,
+      meta: { planSlug: plan.slug, seatsReserved: parsed.data.seatsReserved },
+    });
+
+    if (guestEmail) {
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://freezme.in";
+      void sendTransactionalEmail({
+        to: guestEmail,
+        subject: `Seat confirmed: ${plan.title} (Freezme Mumbai)`,
+        html: `<p>Hi ${guestName},</p><p>Your seat at <strong>${plan.title}</strong> (${plan.targetDateLabel}) is reserved.</p>${
+          plan.meetingPointNote
+            ? `<p><strong>Verified Public Venue Meeting Point:</strong> ${plan.meetingPointNote}</p>`
+            : ""
+        }<p>Open the live crew room anytime: <a href="${siteUrl}/plans/${plan.slug}">${siteUrl}/plans/${plan.slug}</a></p>`,
+      });
+    }
 
     const refreshed = await prisma.groupPlan.findUnique({
       where: { id: plan.id },

@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { verifyRazorpayPaymentSignature } from "@/lib/payments/razorpay";
 import { getDodoCheckoutSession, getDodoPayment, isDodoLiveConfigured } from "@/lib/payments/dodo";
 import { activatePassportPro } from "@/lib/payments/passport-pro";
+import { recordAnalyticsEvent } from "@/lib/analytics/track";
 import { isSandboxPaymentAllowed } from "@/lib/security/mode";
 
 const upgradeSchema = z.object({
@@ -80,6 +81,12 @@ export async function POST(req: Request) {
     }
 
     const pro = await activatePassportPro(user.id);
+    void recordAnalyticsEvent({
+      eventName: "PASSPORT_PRO_UPGRADED",
+      path: "/api/passport/upgrade",
+      userId: user.id,
+      meta: { alreadyPro: pro.alreadyPro },
+    });
     return NextResponse.json({
       ...pro,
       message: pro.alreadyPro

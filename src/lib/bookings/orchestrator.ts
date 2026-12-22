@@ -14,6 +14,8 @@ import {
   isDodoLiveConfigured,
 } from "@/lib/payments/dodo";
 import { isSandboxPaymentAllowed } from "@/lib/security/mode";
+import { recordAnalyticsEvent } from "@/lib/analytics/track";
+import { sendTransactionalEmail } from "@/lib/notifications/email";
 
 const HOLD_MINUTES = 10;
 
@@ -371,6 +373,26 @@ export async function confirmBookingPayment(params: {
       },
     });
   });
+
+  void recordAnalyticsEvent({
+    eventName: "PAYMENT_CONFIRMED",
+    path: "/bookings",
+    userId: booking.userId,
+    meta: {
+      bookingCode: confirmed.freezmeBookingCode,
+      totalPaidInr: confirmed.totalPaidInr,
+      gateway: resolvedGateway ?? "PASSPORT_ONLY",
+    },
+  });
+
+  if (booking.user?.email) {
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://freezme.in";
+    void sendTransactionalEmail({
+      to: booking.user.email,
+      subject: `Confirmed: ${booking.experience.title} (${confirmed.freezmeBookingCode})`,
+      html: `<p>Hi ${booking.user.name},</p><p>Your Freezme Mumbai booking <strong>${confirmed.freezmeBookingCode}</strong> for <strong>${booking.experience.title}</strong> (${confirmed.quantity} ticket(s)) is confirmed.</p><p>Partner ref: <strong>${partnerBookingRef}</strong> · Total paid: ₹${confirmed.totalPaidInr.toLocaleString("en-IN")} · +${earnedPoints} Passport points earned.</p><p>View your pass: <a href="${siteUrl}/bookings">${siteUrl}/bookings</a></p>`,
+    });
+  }
 
   return { booking: confirmed, earnedPoints, alreadyConfirmed: false };
 }

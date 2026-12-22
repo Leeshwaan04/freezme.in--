@@ -387,6 +387,36 @@ export default function AdminConsolePage() {
         ))}
       </section>
 
+      {/* Conversion & Growth Funnel Telemetry */}
+      <section className="border border-[#E5DDD0] bg-white p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
+            Analytics Funnel Telemetry (Live Postgres Events)
+          </p>
+          <span className="font-mono-data text-[11px] text-[#5A544C]">
+            Concierge → Hold → Paid → Open Table → Pro
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {[
+            { key: "CONCIERGE_GENERATED", label: "Concierge Plans" },
+            { key: "CHECKOUT_HOLD_RESERVED", label: "Holds Reserved" },
+            { key: "PAYMENT_CONFIRMED", label: "Paid Bookings" },
+            { key: "OPEN_TABLE_JOINED", label: "Open Table Joins" },
+            { key: "PASSPORT_PRO_UPGRADED", label: "Passport Pro" },
+          ].map((ev) => (
+            <div key={ev.key} className="border border-[#E5DDD0] bg-[#FAF7F2] p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A544C]">
+                {ev.label}
+              </p>
+              <p className="font-mono-data mt-1 text-xl font-bold text-[#141312]">
+                {data?.analyticsFunnel?.[ev.key] ?? 0}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* SearchLog Stream */}
         <section className="lg:col-span-7 border border-[#E5DDD0] bg-white p-6 space-y-4">

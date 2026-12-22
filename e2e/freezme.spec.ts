@@ -288,6 +288,66 @@ test.describe("Freezme Full End-to-End User Flows & VAPT Verification", () => {
     await page.goto("/admin", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: /Demo Admin Login/i }).first().click();
     await expect(page.getByText("MarketplacePartner Adapters (4)")).toBeVisible();
+    await expect(page.getByText(/Analytics Funnel Telemetry/i)).toBeVisible();
+
+    guards.assertClean();
+  });
+
+  test("SEO sitemap, robots, PWA manifest, canonical Experience & Mumbai Guide pages, OG previews & Safety Charter", async ({
+    page,
+    request,
+  }) => {
+    const guards = attachRuntimeGuards(page);
+
+    const [robotsRes, sitemapRes, manifestRes] = await Promise.all([
+      request.get("/robots.txt"),
+      request.get("/sitemap.xml"),
+      request.get("/manifest.webmanifest"),
+    ]);
+    expect(robotsRes.status()).toBe(200);
+    const robotsTxt = await robotsRes.text();
+    expect(robotsTxt).toContain("Sitemap:");
+    expect(robotsTxt).toContain("/admin");
+
+    expect(sitemapRes.status()).toBe(200);
+    const sitemapXml = await sitemapRes.text();
+    expect(sitemapXml).toContain("/experiences/habitat-comedy-underground");
+    expect(sitemapXml).toContain("/mumbai/date-night");
+    expect(sitemapXml).toContain("/plans/solo-coffee-bandra");
+
+    expect(manifestRes.status()).toBe(200);
+    const manifestJson = (await manifestRes.json()) as { name?: string };
+    expect(manifestJson.name).toContain("Freezme");
+
+    // Canonical experience page + JSON-LD + live offer comparison
+    await page.goto("/experiences/habitat-comedy-underground", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("heading", { name: /The Habitat Saturday Comedy Showcase/i })
+    ).toBeVisible();
+    await expect(page.getByText("Compare Live Slots, Offers & Fees")).toBeVisible();
+    const expCanonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+    expect(expCanonical).toContain("/experiences/habitat-comedy-underground");
+    const jsonLdCount = await page.locator('script[type="application/ld+json"]').count();
+    expect(jsonLdCount).toBeGreaterThanOrEqual(2);
+    await assertNoOverflowAndImagesLoaded(page);
+
+    // Mumbai Guide pages
+    await page.goto("/mumbai/date-night", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("heading", { name: /Best Date Night Experiences/i })
+    ).toBeVisible();
+    await assertNoOverflowAndImagesLoaded(page);
+
+    await page.goto("/mumbai/solo-meetups", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Verified Public Venue/i).first()).toBeVisible();
+    await assertNoOverflowAndImagesLoaded(page);
+
+    // Dynamic WhatsApp/OG metadata + Safety Charter on Open Social Table
+    await page.goto("/plans/solo-coffee-bandra", { waitUntil: "networkidle" });
+    const ogTitle = await page.locator('meta[property="og:title"]').getAttribute("content");
+    expect(ogTitle).toContain("Bandra Craft Coffee");
+    await expect(page.getByText(/Freezme Social Safety Charter/i)).toBeVisible();
+    await assertNoOverflowAndImagesLoaded(page);
 
     guards.assertClean();
   });

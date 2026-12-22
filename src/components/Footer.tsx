@@ -4,8 +4,8 @@ export function Footer() {
   return (
     <footer className="mt-20 border-t border-[#E5DDD0] bg-[#F3ECE1]/65">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
-          <div className="md:col-span-5 space-y-3">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="lg:col-span-4 space-y-3">
             <div className="flex items-baseline gap-2">
               <span className="font-serif-display text-3xl text-[#141312]">FREEZME</span>
               <span className="font-mono-data text-[11px] uppercase tracking-[0.18em] text-[#D94E28]">
@@ -19,7 +19,7 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="md:col-span-3 space-y-2">
+          <div className="lg:col-span-2 space-y-2">
             <h3 className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#5A544C]">
               Consumer OS
             </h3>
@@ -47,7 +47,45 @@ export function Footer() {
             </ul>
           </div>
 
-          <div className="md:col-span-4 space-y-2">
+          <div className="lg:col-span-3 space-y-2">
+            <h3 className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#5A544C]">
+              Mumbai Guides
+            </h3>
+            <ul className="space-y-1.5 text-sm font-medium text-[#141312]">
+              <li>
+                <Link href="/mumbai/date-night" className="hover:text-[#D94E28] transition">
+                  Date Night in Mumbai
+                </Link>
+              </li>
+              <li>
+                <Link href="/mumbai/fun-with-friends" className="hover:text-[#D94E28] transition">
+                  Fun With Friends
+                </Link>
+              </li>
+              <li>
+                <Link href="/mumbai/solo-meetups" className="hover:text-[#D94E28] transition">
+                  Solo &amp; Open Social Tables
+                </Link>
+              </li>
+              <li>
+                <Link href="/mumbai/bandra-west" className="hover:text-[#D94E28] transition">
+                  Bandra West Experiences
+                </Link>
+              </li>
+              <li>
+                <Link href="/mumbai/under-2000" className="hover:text-[#D94E28] transition">
+                  Mumbai Under ₹2,000
+                </Link>
+              </li>
+              <li>
+                <Link href="/mumbai/this-weekend" className="hover:text-[#D94E28] transition">
+                  This Weekend in Mumbai
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="lg:col-span-3 space-y-2">
             <h3 className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#5A544C]">
               Platform &amp; Connect
             </h3>

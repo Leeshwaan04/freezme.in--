@@ -6,7 +6,15 @@ import type { DiscoveredExperience, GroupPlanData, ItineraryData } from "@/lib/c
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ prompt?: string; q?: string }>;
+}) {
+  const resolvedSearch = await searchParams;
+  const initialPrompt = resolvedSearch.prompt?.trim() || undefined;
+  const initialQuery = resolvedSearch.q?.trim() || undefined;
+
   let initialItinerary: ItineraryData | null = null;
   let initialExperiences: DiscoveredExperience[] = [];
   let initialOpenTables: GroupPlanData[] = [];
@@ -15,6 +23,7 @@ export default async function HomePage() {
     const user = await getCurrentUser();
     const [discoverResult, latestItinerary, openTables] = await Promise.all([
       discoverExperiences({
+        q: initialQuery,
         radiusKm: 25,
         userId: user?.id,
         logSearch: false,
@@ -55,6 +64,7 @@ export default async function HomePage() {
       partySize: plan.partySize,
       isOpenMeetup: plan.isOpenMeetup,
       meetupVibe: plan.meetupVibe,
+      meetingPointNote: plan.meetingPointNote,
       creatorName: plan.creatorName,
       itineraryId: plan.itineraryId,
       status: plan.status,
@@ -171,6 +181,8 @@ export default async function HomePage() {
       initialItinerary={initialItinerary}
       initialExperiences={initialExperiences}
       initialOpenTables={initialOpenTables}
+      initialPrompt={initialPrompt}
+      initialQuery={initialQuery}
     />
   );
 }

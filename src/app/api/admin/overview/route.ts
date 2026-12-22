@@ -45,6 +45,7 @@ export async function GET() {
       waitlistCount,
       itineraryCount,
       groupPlanCount,
+      analyticsGroups,
     ] = await Promise.all([
       prisma.partnerIntegration.findMany({
         include: {
@@ -64,7 +65,16 @@ export async function GET() {
       prisma.earlyAccessLead.count(),
       prisma.itinerary.count(),
       prisma.groupPlan.count(),
+      prisma.analyticsEvent.groupBy({
+        by: ["eventName"],
+        _count: { _all: true },
+      }),
     ]);
+
+    const analyticsFunnel: Record<string, number> = {};
+    for (const row of analyticsGroups) {
+      analyticsFunnel[row.eventName] = row._count._all;
+    }
 
     const gmvInr = bookings
       .filter((b) => b.status === "CONFIRMED")
@@ -91,6 +101,7 @@ export async function GET() {
       recentBookings: bookings,
       coupons,
       recentSearches,
+      analyticsFunnel,
     });
   } catch (error) {
     console.error("Admin overview failed:", error);

@@ -404,6 +404,7 @@ model GroupPlan {
   partySize          Int                    @default(4)
   isOpenMeetup       Boolean                @default(false)
   meetupVibe         String?
+  meetingPointNote   String?
   creatorUserId      String?
   creatorUser        User?                  @relation(fields: [creatorUserId], references: [id])
   creatorName        String
@@ -422,6 +423,7 @@ model GroupPlanParticipant {
   userId        String?
   guestName     String
   guestKey      String
+  guestEmail    String?
   introNote     String?
   seatsReserved Int       @default(1)
   createdAt     DateTime  @default(now())
@@ -476,4 +478,15 @@ model EarlyAccessLead {
   preferredNeighborhood String?
   primaryMood           String?
   createdAt             DateTime @default(now())
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  eventName String
+  path      String?
+  userId    String?
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([eventName, createdAt])
 }

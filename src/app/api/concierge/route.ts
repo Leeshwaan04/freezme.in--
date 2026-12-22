@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { generateConciergeItinerary } from "@/lib/ai/concierge";
+import { recordAnalyticsEvent } from "@/lib/analytics/track";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
 
 const conciergeSchema = z.object({
@@ -49,6 +50,17 @@ export async function POST(req: Request) {
     const itinerary = await generateConciergeItinerary({
       ...parsed.data,
       userId: user?.id,
+    });
+
+    void recordAnalyticsEvent({
+      eventName: "CONCIERGE_GENERATED",
+      path: "/api/concierge",
+      userId: user?.id,
+      meta: {
+        partySize: itinerary.partySize,
+        budgetInr: itinerary.budgetInr,
+        mood: itinerary.mood ?? "mixed",
+      },
     });
 
     return NextResponse.json({
