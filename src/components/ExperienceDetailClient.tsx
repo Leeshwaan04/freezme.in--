@@ -87,11 +87,13 @@ export function ExperienceDetailClient({
           </h2>
           <p className="text-xs text-[#5A544C] mt-1">
             Last synced{" "}
-            <span className="font-mono-data">
+            <span className="font-mono-data" suppressHydrationWarning>
               {new Date(checkedAt).toLocaleTimeString("en-IN", {
                 hour: "2-digit",
                 minute: "2-digit",
-              })}
+                timeZone: "Asia/Kolkata",
+              })}{" "}
+              IST
             </span>{" "}
             · All-in per-person pricing including partner convenience fees.
           </p>

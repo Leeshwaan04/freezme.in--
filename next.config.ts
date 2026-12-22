@@ -17,11 +17,11 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com",
+      "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://static.cloudflareinsights.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
-      "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.dodopayments.com",
+      "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.dodopayments.com https://cloudflareinsights.com",
       "frame-src https://api.razorpay.com https://checkout.razorpay.com https://checkout.dodopayments.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",

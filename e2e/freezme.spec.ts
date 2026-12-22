@@ -57,6 +57,8 @@ test.describe("Freezme Cross-Device Compatibility & Core Rendering", () => {
 
     for (const route of [
       "/",
+      "/experiences/habitat-comedy-underground",
+      "/mumbai/date-night",
       "/plans",
       "/plans/solo-coffee-bandra",
       "/passport",
