@@ -63,10 +63,11 @@ export default function PassportPage() {
   const [proMessage, setProMessage] = useState<string | null>(null);
   const [liveGatewayMode, setLiveGatewayMode] = useState<"dodo-live" | "razorpay-live" | "sandbox-sim">("sandbox-sim");
 
-  const loadPassport = useCallback(async () => {
+  const loadPassport = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await fetch("/api/passport", { cache: "no-store" });
+      const res = await fetch("/api/passport", { cache: "no-store", signal });
       const json = (await res.json()) as PassportResponse;
+      if (signal?.aborted) return;
       setData(json);
       if (json.preferenceProfile) {
         setPreferredMoods(json.preferenceProfile.preferredMoods);
@@ -77,20 +78,52 @@ export default function PassportPage() {
         setPreferredRadiusKm(json.preferenceProfile.preferredRadiusKm);
         setTypicalGroupSize(json.preferenceProfile.typicalGroupSize);
       }
+    } catch {
+      // Ignore aborted/transient network errors during route transitions
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadPassport();
-    fetch("/api/health", { cache: "no-store" })
+    const controller = new AbortController();
+    async function syncPassport() {
+      try {
+        const res = await fetch("/api/passport", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const json = (await res.json()) as PassportResponse;
+        if (controller.signal.aborted) return;
+        setData(json);
+        if (json.preferenceProfile) {
+          setPreferredMoods(json.preferenceProfile.preferredMoods);
+          setPreferredCategories(json.preferenceProfile.preferredCategories);
+          setPreferredNeighborhoods(json.preferenceProfile.preferredNeighborhoods);
+          setMinBudgetInr(json.preferenceProfile.minBudgetInr);
+          setMaxBudgetInr(json.preferenceProfile.maxBudgetInr);
+          setPreferredRadiusKm(json.preferenceProfile.preferredRadiusKm);
+          setTypicalGroupSize(json.preferenceProfile.typicalGroupSize);
+        }
+      } catch {
+        // Ignore aborted background requests on rapid navigation
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void syncPassport();
+    fetch("/api/health", { cache: "no-store", signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { paymentGateway?: "dodo-live" | "razorpay-live" | "sandbox-sim" } | null) => {
-        if (d?.paymentGateway) setLiveGatewayMode(d.paymentGateway);
+        if (!controller.signal.aborted && d?.paymentGateway) {
+          setLiveGatewayMode(d.paymentGateway);
+        }
       })
       .catch(() => undefined);
-  }, [loadPassport, user?.id]);
+    return () => {
+      controller.abort();
+    };
+  }, [user?.id]);
 
   // Verify returning Dodo checkout (?payment_id=pay_...)
   useEffect(() => {

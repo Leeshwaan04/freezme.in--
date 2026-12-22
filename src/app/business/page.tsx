@@ -83,24 +83,31 @@ export default function BusinessPortalPage() {
 
   useEffect(() => {
     if (!canManage) return;
-    let active = true;
+    const controller = new AbortController();
     async function syncInventory() {
-      const res = await fetch("/api/business/inventory", { cache: "no-store" });
-      if (!active) return;
-      if (!res.ok) {
-        setData(null);
-        return;
-      }
-      const json = (await res.json()) as BusinessInventoryResponse;
-      if (!active) return;
-      setData(json);
-      if (json.experiences.length > 0) {
-        setSelectedExpId((prev) => prev || json.experiences[0].id);
+      try {
+        const res = await fetch("/api/business/inventory", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (!res.ok) {
+          setData(null);
+          return;
+        }
+        const json = (await res.json()) as BusinessInventoryResponse;
+        if (controller.signal.aborted) return;
+        setData(json);
+        if (json.experiences.length > 0) {
+          setSelectedExpId((prev) => prev || json.experiences[0].id);
+        }
+      } catch {
+        // Ignore aborted background requests on rapid navigation
       }
     }
     void syncInventory();
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [canManage, user?.id]);
 

@@ -50,20 +50,27 @@ export default function AdminConsolePage() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    let active = true;
+    const controller = new AbortController();
     async function syncOverview() {
-      const res = await fetch("/api/admin/overview", { cache: "no-store" });
-      if (!active) return;
-      if (!res.ok) {
-        setData(null);
-        return;
+      try {
+        const res = await fetch("/api/admin/overview", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (!res.ok) {
+          setData(null);
+          return;
+        }
+        const json = (await res.json()) as AdminOverviewResponse;
+        if (!controller.signal.aborted) setData(json);
+      } catch {
+        // Ignore aborted background requests on rapid navigation
       }
-      const json = (await res.json()) as AdminOverviewResponse;
-      if (active) setData(json);
     }
     void syncOverview();
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [isAdmin, user?.id]);
 
