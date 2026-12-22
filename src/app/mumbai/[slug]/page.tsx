@@ -14,6 +14,7 @@ import {
 import { prisma } from "@/lib/db";
 import { discoverExperiences } from "@/lib/search/discovery";
 import { getMumbaiGuide, MUMBAI_GUIDES } from "@/lib/seo/mumbai-guides";
+import { ShareActions } from "@/components/ShareActions";
 
 export const dynamic = "force-dynamic";
 
@@ -54,20 +55,11 @@ export async function generateMetadata({
       url: canonical,
       type: "website",
       siteName: "Freezme Mumbai",
-      images: [
-        {
-          url: "/images/experiences/rooftop-date.png",
-          width: 1200,
-          height: 630,
-          alt: guide.h1,
-        },
-      ],
     },
     twitter: {
       card: "summary_large_image",
       title: guide.metaTitle,
       description: guide.metaDescription,
-      images: ["/images/experiences/rooftop-date.png"],
     },
   };
 }
@@ -88,6 +80,7 @@ export default async function MumbaiGuidePage({
 
   let discovery = await discoverExperiences({
     ...guide.discoverFilter,
+    partySize: guide.discoverFilter.partySize ?? 2,
     radiusKm: guide.discoverFilter.neighborhood ? 7 : 25,
     logSearch: false,
   });
@@ -95,6 +88,7 @@ export default async function MumbaiGuidePage({
   if (guide.discoverFilter.neighborhood && discovery.items.length < 2) {
     discovery = await discoverExperiences({
       ...guide.discoverFilter,
+      partySize: guide.discoverFilter.partySize ?? 2,
       radiusKm: 15,
       logSearch: false,
     });
@@ -142,7 +136,20 @@ export default async function MumbaiGuidePage({
     ],
   };
 
-  const siblingGuides = MUMBAI_GUIDES.filter((g) => g.slug !== guide.slug);
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: guide.faqs.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: f.answer,
+      },
+    })),
+  };
+
+  const siblingGuides = MUMBAI_GUIDES.filter((g) => g.slug !== guide.slug).slice(0, 9);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-10">
@@ -153,6 +160,10 @@ export default async function MumbaiGuidePage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(faqSchema) }}
       />
 
       {/* Header */}
@@ -194,6 +205,12 @@ export default async function MumbaiGuidePage({
             Open Group Plans &amp; Social Tables
           </Link>
         </div>
+
+        <ShareActions
+          path={`/mumbai/${guide.slug}`}
+          title={guide.metaTitle}
+          whatsappText={`${guide.metaTitle} on Freezme Mumbai:`}
+        />
       </header>
 
       {/* Open Social Tables Section (highlighted for solo-meetups) */}
@@ -363,11 +380,36 @@ export default async function MumbaiGuidePage({
         </div>
       </section>
 
+      {/* Editorial FAQs (FAQPage Rich Result Schema) */}
+      {guide.faqs.length > 0 && (
+        <section className="rounded-2xl border border-[#E5DDD0] bg-white p-6 space-y-4">
+          <h2 className="font-serif-display text-2xl text-[#141312]">
+            Frequently Asked Questions
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            {guide.faqs.map((faq) => (
+              <div
+                key={faq.question}
+                className="rounded-xl border border-[#E5DDD0] bg-[#FAF6F0] p-4 space-y-1.5"
+              >
+                <h3 className="font-bold text-[#141312]">{faq.question}</h3>
+                <p className="text-[#5A544C] leading-relaxed">{faq.answer}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Sibling Guide Clusters for Internal Linking */}
       <section className="rounded-2xl border border-[#E5DDD0] bg-[#FAF6F0] p-6 space-y-4">
-        <h2 className="font-serif-display text-2xl text-[#141312]">
-          Explore More Mumbai Experience Guides
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-serif-display text-2xl text-[#141312]">
+            Explore More Mumbai Experience Guides
+          </h2>
+          <Link href="/mumbai" className="text-xs font-semibold text-[#D94E28] hover:underline">
+            View all {MUMBAI_GUIDES.length} Mumbai guides →
+          </Link>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {siblingGuides.map((g) => (
             <Link

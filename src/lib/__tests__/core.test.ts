@@ -16,6 +16,7 @@ import { verifyDodoWebhookSignature } from "@/lib/payments/dodo";
 import { isDemoModeEnabled, isSandboxPaymentAllowed } from "@/lib/security/mode";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { getMumbaiGuide, MUMBAI_GUIDES } from "@/lib/seo/mumbai-guides";
+import { INDEXNOW_KEY, submitUrlsToIndexNow } from "@/lib/seo/indexnow";
 import { recordAnalyticsEvent } from "@/lib/analytics/track";
 import { sendTransactionalEmail } from "@/lib/notifications/email";
 
@@ -252,18 +253,25 @@ describe("Freezme Core Marketplace Infrastructure", () => {
     ).toBe(false);
   });
 
-  it("exposes curated Mumbai SEO guides and persists analytics funnel events", async () => {
-    expect(MUMBAI_GUIDES.length).toBeGreaterThanOrEqual(8);
-    const dateGuide = getMumbaiGuide("date-night");
-    expect(dateGuide).toBeDefined();
+  it("exposes 24 curated Mumbai SEO guides with live matches & persists analytics funnel events", async () => {
+    expect(MUMBAI_GUIDES.length).toBeGreaterThanOrEqual(24);
+    expect(getMumbaiGuide("date-night")).toBeDefined();
     expect(getMumbaiGuide("nonexistent-mumbai-guide")).toBeUndefined();
 
-    const guideResults = await discoverExperiences({
-      ...dateGuide!.discoverFilter,
-      radiusKm: 25,
-      logSearch: false,
-    });
-    expect(guideResults.items.length).toBeGreaterThanOrEqual(1);
+    for (const guide of MUMBAI_GUIDES) {
+      expect(guide.faqs.length).toBeGreaterThanOrEqual(1);
+      const res = await discoverExperiences({
+        ...guide.discoverFilter,
+        partySize: guide.discoverFilter.partySize ?? 2,
+        radiusKm: 25,
+        logSearch: false,
+      });
+      expect(res.items.length, `SEO guide /mumbai/${guide.slug} must match real inventory`).toBeGreaterThanOrEqual(1);
+    }
+
+    expect(INDEXNOW_KEY.length).toBeGreaterThanOrEqual(8);
+    const idxRes = await submitUrlsToIndexNow(["/mumbai/date-night"]);
+    expect(idxRes.submitted).toBe(false);
 
     const uniquePath = `/e2e-unit-${crypto.randomUUID()}`;
     await recordAnalyticsEvent({

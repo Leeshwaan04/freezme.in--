@@ -82,6 +82,16 @@ export function Footer() {
                   This Weekend in Mumbai
                 </Link>
               </li>
+              <li>
+                <Link href="/mumbai" className="hover:text-[#D94E28] transition font-semibold text-[#D94E28]">
+                  All 24 Mumbai Guides →
+                </Link>
+              </li>
+              <li>
+                <Link href="/compare-fees" className="hover:text-[#D94E28] transition">
+                  Live Fee Comparison Index
+                </Link>
+              </li>
             </ul>
           </div>
 

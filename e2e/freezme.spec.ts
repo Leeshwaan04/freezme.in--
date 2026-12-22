@@ -313,24 +313,48 @@ test.describe("Freezme Full End-to-End User Flows & VAPT Verification", () => {
 
     expect(sitemapRes.status()).toBe(200);
     const sitemapXml = await sitemapRes.text();
+    expect(sitemapXml).toContain("/mumbai");
+    expect(sitemapXml).toContain("/compare-fees");
     expect(sitemapXml).toContain("/experiences/habitat-comedy-underground");
     expect(sitemapXml).toContain("/mumbai/date-night");
+    expect(sitemapXml).toContain("/mumbai/under-1000");
     expect(sitemapXml).toContain("/plans/solo-coffee-bandra");
+
+    const indexNowRes = await request.get("/freezme-mumbai-2026-indexnow-v1.txt");
+    expect(indexNowRes.status()).toBe(200);
+    expect((await indexNowRes.text()).trim()).toBe("freezme-mumbai-2026-indexnow-v1");
 
     expect(manifestRes.status()).toBe(200);
     const manifestJson = (await manifestRes.json()) as { name?: string };
     expect(manifestJson.name).toContain("Freezme");
 
-    // Canonical experience page + JSON-LD + live offer comparison
+    // Mumbai directory & Live Convenience Fee Index
+    await page.goto("/mumbai", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: /Next Experience in Mumbai/i })).toBeVisible();
+    await assertNoOverflowAndImagesLoaded(page);
+
+    await page.goto("/compare-fees", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("heading", { name: /Mumbai Convenience Fee & Price Comparison Index/i })
+    ).toBeVisible();
+    await assertNoOverflowAndImagesLoaded(page);
+
+    // Canonical experience page + FAQPage JSON-LD + dynamic OG image + WhatsApp share
     await page.goto("/experiences/habitat-comedy-underground", { waitUntil: "networkidle" });
     await expect(
-      page.getByRole("heading", { name: /The Habitat Saturday Comedy Showcase/i })
+      page.getByRole("heading", { level: 1, name: /The Habitat Saturday Comedy Showcase/i })
     ).toBeVisible();
     await expect(page.getByText("Compare Live Slots, Offers & Fees")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Share on WhatsApp/i })).toBeVisible();
     const expCanonical = await page.locator('link[rel="canonical"]').getAttribute("href");
     expect(expCanonical).toContain("/experiences/habitat-comedy-underground");
     const jsonLdCount = await page.locator('script[type="application/ld+json"]').count();
-    expect(jsonLdCount).toBeGreaterThanOrEqual(2);
+    expect(jsonLdCount).toBeGreaterThanOrEqual(3);
+    const expOgImg = await page.locator('meta[property="og:image"]').getAttribute("content");
+    expect(expOgImg).toContain("opengraph-image");
+    const expOgRes = await request.get("/experiences/habitat-comedy-underground/opengraph-image");
+    expect(expOgRes.status()).toBe(200);
+    expect(expOgRes.headers()["content-type"]).toContain("image/png");
     await assertNoOverflowAndImagesLoaded(page);
 
     // Mumbai Guide pages
@@ -348,6 +372,9 @@ test.describe("Freezme Full End-to-End User Flows & VAPT Verification", () => {
     await page.goto("/plans/solo-coffee-bandra", { waitUntil: "networkidle" });
     const ogTitle = await page.locator('meta[property="og:title"]').getAttribute("content");
     expect(ogTitle).toContain("Bandra Craft Coffee");
+    const planOgRes = await request.get("/plans/solo-coffee-bandra/opengraph-image");
+    expect(planOgRes.status()).toBe(200);
+    expect(planOgRes.headers()["content-type"]).toContain("image/png");
     await expect(page.getByText(/Freezme Social Safety Charter/i)).toBeVisible();
     await assertNoOverflowAndImagesLoaded(page);
 

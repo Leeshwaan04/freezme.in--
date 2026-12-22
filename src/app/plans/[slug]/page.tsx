@@ -37,7 +37,6 @@ export async function generateMetadata({
   const seatsOpen = Math.max(0, plan.partySize - claimedSeats);
   const leadExperience = plan.items[0]?.experience;
   const hood = plan.neighborhood || leadExperience?.neighborhood || "Mumbai";
-  const imageUrl = leadExperience?.imageUrl || "/images/experiences/rooftop-date.png";
 
   const title =
     plan.isOpenMeetup && seatsOpen > 0
@@ -60,20 +59,11 @@ export async function generateMetadata({
       url: canonical,
       type: "website",
       siteName: "Freezme Mumbai",
-      images: [
-        {
-          url: imageUrl,
-          width: 1200,
-          height: 630,
-          alt: `${plan.title} — ${hood}, Mumbai`,
-        },
-      ],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [imageUrl],
     },
   };
 }

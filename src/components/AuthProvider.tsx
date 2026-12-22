@@ -47,22 +47,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     async function init() {
       try {
-        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        const res = await fetch("/api/auth/me", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!res.ok) return;
         const data = (await res.json()) as { user: AuthUser | null };
-        if (active) {
+        if (!controller.signal.aborted) {
           setUser(data.user ?? null);
         }
+      } catch {
+        // Ignore aborted background requests on rapid navigation
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     void init();
     return () => {
-      active = false;
+      controller.abort();
     };
   }, []);
 

@@ -15,6 +15,7 @@ import {
 import { prisma } from "@/lib/db";
 import { getLiveComparedOffers } from "@/lib/partners/registry";
 import { ExperienceDetailClient } from "@/components/ExperienceDetailClient";
+import { ShareActions } from "@/components/ShareActions";
 
 export const dynamic = "force-dynamic";
 
@@ -64,20 +65,11 @@ export async function generateMetadata({
       url: canonical,
       type: "website",
       siteName: "Freezme Mumbai",
-      images: [
-        {
-          url: exp.imageUrl,
-          width: 1200,
-          height: 630,
-          alt: `${exp.title} — ${exp.neighborhood}, Mumbai`,
-        },
-      ],
     },
     twitter: {
       card: "summary_large_image",
       title: `${title} | Freezme`,
       description,
-      images: [exp.imageUrl],
     },
   };
 }
@@ -232,6 +224,39 @@ export default async function ExperienceCanonicalPage({
     ],
   };
 
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: [
+      {
+        "@type": "Question",
+        name: `How much does ${exp.title} in ${exp.neighborhood} cost?`,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: `${exp.title} starts from ₹${lowPrice.toLocaleString(
+            "en-IN"
+          )} per person across ${Math.max(1, liveComparison.offers.length)} live compared supplier option(s) on Freezme.`,
+        },
+      },
+      {
+        "@type": "Question",
+        name: `Where is ${exp.title} located and what is the duration?`,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: `Located at ${exp.address} (${exp.neighborhood}, Mumbai). Typical session duration is ${exp.durationMinutes} minutes for ${exp.minGroupSize}–${exp.maxGroupSize} guests.`,
+        },
+      },
+      {
+        "@type": "Question",
+        name: `What is the cancellation policy for ${exp.title}?`,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: exp.cancellationPolicy,
+        },
+      },
+    ],
+  };
+
   const clientExperience = {
     id: exp.id,
     freezmeId: exp.freezmeId,
@@ -268,6 +293,10 @@ export default async function ExperienceCanonicalPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(faqSchema) }}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -377,6 +406,13 @@ export default async function ExperienceCanonicalPage({
                   Build AI Evening Plan Around This
                 </Link>
               </div>
+              <div className="pt-1">
+                <ShareActions
+                  path={`/experiences/${exp.slug}`}
+                  title={exp.title}
+                  whatsappText={`Check out ${exp.title} in ${exp.neighborhood}, Mumbai (from ₹${lowPrice}/pp) on Freezme:`}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -388,6 +424,21 @@ export default async function ExperienceCanonicalPage({
         initialOffers={liveComparison.offers}
         checkedAt={liveComparison.checkedAt}
       />
+
+      {/* Quick Answers / Venue FAQs */}
+      <section className="rounded-2xl border border-[#E5DDD0] bg-[#FAF6F0] p-5 sm:p-6 space-y-4">
+        <h2 className="font-serif-display text-2xl text-[#141312]">
+          Frequently Asked Questions · {exp.title}
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          {faqSchema.mainEntity.map((q) => (
+            <div key={q.name} className="rounded-xl border border-[#E5DDD0] bg-white p-4 space-y-1.5">
+              <h3 className="font-bold text-[#141312]">{q.name}</h3>
+              <p className="text-[#5A544C] leading-relaxed">{q.acceptedAnswer.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Open Social Tables Featuring This Experience */}
       {openTables.length > 0 && (

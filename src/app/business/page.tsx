@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Sparkles,
   IndianRupee,
+  Code2,
+  Check,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { formatInr, type BusinessInventoryResponse } from "@/lib/client-types";
@@ -34,6 +36,7 @@ export default function BusinessPortalPage() {
   // Tab between NEW_EXPERIENCE and ADD_SLOT
   const [formMode, setFormMode] = useState<"NEW_EXPERIENCE" | "ADD_SLOT">("NEW_EXPERIENCE");
   const [submitting, setSubmitting] = useState(false);
+  const [copiedBadgeSlug, setCopiedBadgeSlug] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   // New Experience fields
@@ -609,6 +612,38 @@ export default function BusinessPortalPage() {
                       <span className="font-mono-data text-sm font-semibold text-[#141312]">
                         {formatInr(exp.indicativePriceInr)}/pp
                       </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <a
+                        href={`/experiences/${exp.slug}`}
+                        className="font-medium text-[#D94E28] hover:underline"
+                      >
+                        /experiences/{exp.slug}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const snippet = `<a href="https://freezme.in/experiences/${exp.slug}" target="_blank" rel="noopener">Book Zero-Fee Slots for ${exp.title} on Freezme Mumbai</a>`;
+                          void navigator.clipboard?.writeText(snippet).then(() => {
+                            setCopiedBadgeSlug(exp.slug);
+                            setTimeout(() => setCopiedBadgeSlug(null), 2000);
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 border border-[#E5DDD0] bg-white px-2.5 py-1 font-medium text-[#141312] hover:border-[#141312]"
+                      >
+                        {copiedBadgeSlug === exp.slug ? (
+                          <>
+                            <Check className="h-3 w-3 text-[#236B4E]" />
+                            Copied Badge HTML!
+                          </>
+                        ) : (
+                          <>
+                            <Code2 className="h-3 w-3 text-[#D94E28]" />
+                            Copy Partner Backlink Badge
+                          </>
+                        )}
+                      </button>
                     </div>
 
                     <div className="space-y-1.5">

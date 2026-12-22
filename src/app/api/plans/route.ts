@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { grantPlanHostCookie } from "@/lib/security/plan-host";
+import { submitUrlsToIndexNow } from "@/lib/seo/indexnow";
 
 const createPlanSchema = z.object({
   title: z.string().min(3).max(120),
@@ -147,6 +148,9 @@ export async function POST(req: Request) {
     });
 
     await grantPlanHostCookie(plan.id);
+    if (plan.isOpenMeetup) {
+      void submitUrlsToIndexNow([`/plans/${plan.slug}`, "/mumbai/solo-meetups"]);
+    }
     return NextResponse.json({ plan }, { status: 201 });
   } catch (error) {
     console.error("Create group plan failed:", error);

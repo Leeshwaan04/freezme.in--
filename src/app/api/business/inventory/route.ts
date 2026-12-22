@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { freezmeCache } from "@/lib/cache";
 import { MUMBAI_HUBS } from "@/lib/search/discovery";
+import { submitUrlsToIndexNow } from "@/lib/seo/indexnow";
 
 const createInventorySchema = z.discriminatedUnion("mode", [
   z.object({
@@ -228,6 +229,7 @@ export async function POST(req: Request) {
     });
 
     await freezmeCache.del("discover:");
+    void submitUrlsToIndexNow([`/experiences/${created.slug}`, "/mumbai", "/compare-fees"]);
     return NextResponse.json({ experience: created }, { status: 201 });
   } catch (error) {
     console.error("Business POST failed:", error);
