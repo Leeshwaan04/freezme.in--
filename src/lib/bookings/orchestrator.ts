@@ -8,6 +8,11 @@ import {
   isRazorpayLiveConfigured,
   verifyRazorpayPaymentSignature,
 } from "@/lib/payments/razorpay";
+import {
+  getDodoCheckoutSession,
+  getDodoPayment,
+  isDodoLiveConfigured,
+} from "@/lib/payments/dodo";
 import { isSandboxPaymentAllowed } from "@/lib/security/mode";
 
 const HOLD_MINUTES = 10;
@@ -146,9 +151,11 @@ export async function initiateBookingHold(input: InitiateBookingInput) {
         gateway:
           totalPaidInr === 0
             ? "PASSPORT_ONLY"
-            : isRazorpayLiveConfigured()
-              ? "RAZORPAY_LIVE"
-              : "RAZORPAY_SIM",
+            : isDodoLiveConfigured()
+              ? "DODO_LIVE"
+              : isRazorpayLiveConfigured()
+                ? "RAZORPAY_LIVE"
+                : "RAZORPAY_SIM",
         gatewayOrderId: `order_${crypto.randomBytes(6).toString("hex")}`,
         amountInr: totalPaidInr,
         status: PaymentStatus.PENDING,
@@ -165,10 +172,12 @@ export async function initiateBookingHold(input: InitiateBookingInput) {
 export async function confirmBookingPayment(params: {
   bookingId: string;
   userId: string;
-  gateway?: "RAZORPAY_LIVE" | "RAZORPAY_SIM" | "CASHFREE_SIM";
+  gateway?: "DODO_LIVE" | "RAZORPAY_LIVE" | "RAZORPAY_SIM" | "CASHFREE_SIM";
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   razorpaySignature?: string;
+  dodoSessionId?: string;
+  dodoPaymentId?: string;
 }) {
   const booking = await prisma.booking.findFirst({
     where: { id: params.bookingId, userId: params.userId },
@@ -207,15 +216,58 @@ export async function confirmBookingPayment(params: {
   }
 
   const sandboxAllowed = isSandboxPaymentAllowed();
+  let verifiedPaymentId: string | undefined = params.razorpayPaymentId;
+  let verifiedOrderId: string | undefined = params.razorpayOrderId;
+  let resolvedGateway = params.gateway;
 
-  // Require live Razorpay HMAC verification whenever live keys are active or in strict production
   if (booking.totalPaidInr > 0) {
-    const requestedGateway = params.gateway ?? (sandboxAllowed ? "RAZORPAY_SIM" : "RAZORPAY_LIVE");
-    if (!sandboxAllowed && requestedGateway !== "RAZORPAY_LIVE") {
+    const defaultGateway = isDodoLiveConfigured()
+      ? "DODO_LIVE"
+      : sandboxAllowed
+        ? "RAZORPAY_SIM"
+        : "RAZORPAY_LIVE";
+    const requestedGateway = params.gateway ?? defaultGateway;
+    resolvedGateway = requestedGateway;
+
+    if (!sandboxAllowed && (requestedGateway === "RAZORPAY_SIM" || requestedGateway === "CASHFREE_SIM")) {
       throw new Error("Sandbox payment gateways are disabled in live production mode.");
     }
 
-    if (requestedGateway === "RAZORPAY_LIVE") {
+    if (requestedGateway === "DODO_LIVE") {
+      let paymentId = params.dodoPaymentId;
+      if (!paymentId && params.dodoSessionId) {
+        const session = await getDodoCheckoutSession(params.dodoSessionId);
+        paymentId = session.payment_id ?? undefined;
+      }
+      if (!paymentId) {
+        throw new Error("Missing Dodo payment reference.");
+      }
+
+      const dodoPayment = await getDodoPayment(paymentId);
+      if (dodoPayment.status !== "succeeded") {
+        throw new Error(`Dodo payment is not succeeded (status: ${dodoPayment.status}).`);
+      }
+      if (dodoPayment.currency !== "INR" || dodoPayment.total_amount < booking.totalPaidInr * 100) {
+        throw new Error("Dodo payment amount or currency does not match booking total.");
+      }
+      if (dodoPayment.metadata?.bookingId && dodoPayment.metadata.bookingId !== booking.id) {
+        throw new Error("Dodo payment does not belong to this booking.");
+      }
+
+      const existingCapture = await prisma.paymentTransaction.findFirst({
+        where: {
+          gatewayPaymentId: dodoPayment.payment_id,
+          status: PaymentStatus.CAPTURED,
+          bookingId: { not: booking.id },
+        },
+      });
+      if (existingCapture) {
+        throw new Error("This Dodo payment has already been applied to another booking.");
+      }
+
+      verifiedPaymentId = dodoPayment.payment_id;
+      verifiedOrderId = params.dodoSessionId ?? booking.payments[0]?.gatewayOrderId;
+    } else if (requestedGateway === "RAZORPAY_LIVE") {
       if (!params.razorpayOrderId || !params.razorpayPaymentId || !params.razorpaySignature) {
         throw new Error("Missing Razorpay payment signature details.");
       }
@@ -261,13 +313,18 @@ export async function confirmBookingPayment(params: {
       await tx.paymentTransaction.update({
         where: { id: latestPayment.id },
         data: {
-          gateway: params.gateway ?? latestPayment.gateway,
-          gatewayOrderId: params.razorpayOrderId ?? latestPayment.gatewayOrderId,
+          gateway: resolvedGateway ?? latestPayment.gateway,
+          gatewayOrderId: verifiedOrderId ?? latestPayment.gatewayOrderId,
           gatewayPaymentId:
-            params.razorpayPaymentId ?? `pay_${crypto.randomBytes(6).toString("hex")}`,
+            verifiedPaymentId ?? `pay_${crypto.randomBytes(6).toString("hex")}`,
           status: PaymentStatus.CAPTURED,
           rawPayload: {
-            mode: params.gateway === "RAZORPAY_LIVE" ? "razorpay_live" : "sandbox_capture",
+            mode:
+              resolvedGateway === "DODO_LIVE"
+                ? "dodo_live"
+                : resolvedGateway === "RAZORPAY_LIVE"
+                  ? "razorpay_live"
+                  : "sandbox_capture",
             verifiedAt: new Date().toISOString(),
           },
         },

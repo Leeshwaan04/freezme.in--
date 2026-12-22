@@ -4,10 +4,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { confirmBookingPayment } from "@/lib/bookings/orchestrator";
 
 const confirmSchema = z.object({
-  gateway: z.enum(["RAZORPAY_LIVE", "RAZORPAY_SIM", "CASHFREE_SIM"]).optional(),
+  gateway: z.enum(["DODO_LIVE", "RAZORPAY_LIVE", "RAZORPAY_SIM", "CASHFREE_SIM"]).optional(),
   razorpayOrderId: z.string().optional(),
   razorpayPaymentId: z.string().optional(),
   razorpaySignature: z.string().optional(),
+  dodoSessionId: z.string().optional(),
+  dodoPaymentId: z.string().optional(),
 });
 
 export async function POST(
@@ -27,7 +29,7 @@ export async function POST(
     const result = await confirmBookingPayment({
       bookingId: id,
       userId: user.id,
-      ...(parsed.success ? parsed.data : { gateway: "RAZORPAY_SIM" }),
+      ...(parsed.success ? parsed.data : {}),
     });
 
     return NextResponse.json(result);

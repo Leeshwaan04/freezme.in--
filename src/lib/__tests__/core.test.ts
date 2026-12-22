@@ -12,6 +12,7 @@ import {
   isPassportProActive,
 } from "@/lib/bookings/orchestrator";
 import { verifyRazorpayPaymentSignature } from "@/lib/payments/razorpay";
+import { verifyDodoWebhookSignature } from "@/lib/payments/dodo";
 import { isDemoModeEnabled, isSandboxPaymentAllowed } from "@/lib/security/mode";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
@@ -201,5 +202,50 @@ describe("Freezme Core Marketplace Infrastructure", () => {
     const third = checkRateLimit({ req, routeKey: "vapt-unit-test", limit: 2, windowMs: 60_000 });
     expect(third.allowed).toBe(false);
     expect(third.retryAfterSeconds).toBeGreaterThan(0);
+  });
+
+  it("verifies Dodo Payments Standard Webhooks HMAC-SHA256 signatures", () => {
+    const rawKey = Buffer.from("super-secret-dodo-webhook-key-32b").toString("base64");
+    const secret = `whsec_${rawKey}`;
+    const webhookId = "msg_test_123";
+    const ts = String(Math.floor(Date.now() / 1000));
+    const rawBody = JSON.stringify({ type: "payment.succeeded", data: { payment_id: "pay_123" } });
+
+    const expectedSig = crypto
+      .createHmac("sha256", Buffer.from(rawKey, "base64"))
+      .update(`${webhookId}.${ts}.${rawBody}`, "utf8")
+      .digest("base64");
+
+    expect(
+      verifyDodoWebhookSignature({
+        rawBody,
+        webhookId,
+        webhookTimestamp: ts,
+        webhookSignature: `v1,${expectedSig}`,
+        secretOverride: secret,
+      })
+    ).toBe(true);
+
+    // Tampered payload rejected
+    expect(
+      verifyDodoWebhookSignature({
+        rawBody: rawBody + " ",
+        webhookId,
+        webhookTimestamp: ts,
+        webhookSignature: `v1,${expectedSig}`,
+        secretOverride: secret,
+      })
+    ).toBe(false);
+
+    // Stale replay timestamp (> 300s) rejected
+    expect(
+      verifyDodoWebhookSignature({
+        rawBody,
+        webhookId,
+        webhookTimestamp: String(Number(ts) - 600),
+        webhookSignature: `v1,${expectedSig}`,
+        secretOverride: secret,
+      })
+    ).toBe(false);
   });
 });

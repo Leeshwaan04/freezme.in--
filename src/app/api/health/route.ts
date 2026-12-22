@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { isDodoLiveConfigured } from "@/lib/payments/dodo";
 import { isRazorpayLiveConfigured } from "@/lib/payments/razorpay";
 
 export async function GET() {
@@ -11,6 +12,12 @@ export async function GET() {
       prisma.groupPlan.count({ where: { isOpenMeetup: true } }),
     ]);
 
+    const paymentGateway = isDodoLiveConfigured()
+      ? "dodo-live"
+      : isRazorpayLiveConfigured()
+        ? "razorpay-live"
+        : "sandbox-sim";
+
     return NextResponse.json({
       status: "ok",
       database: "connected",
@@ -19,7 +26,7 @@ export async function GET() {
         : process.env.OPENAI_API_KEY
           ? "openai-live"
           : "experience-graph-local",
-      paymentGateway: isRazorpayLiveConfigured() ? "razorpay-live" : "sandbox-sim",
+      paymentGateway,
       counts: { catalogCount, liveSlotCount, openTableCount },
       timestamp: new Date().toISOString(),
     });

@@ -13,7 +13,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) or visit `/architecture` in the
   2. **Live Inventory** (`LiveInventorySlot` with explicit `lastSyncedAt` & `expiresAt`)
   3. **Transaction Data** (`Booking`, `PaymentTransaction`, `RefundRecord`, `PassportLedger`)
 - **Partner Integration Engine (`src/lib/partners/`):** `DirectMerchantAdapter`, `BookMyShowMockAdapter`, `DistrictMockAdapter`, and `AffiliatePartnerAdapter` implementing `MarketplacePartner`
-- **Unified Booking Orchestration (`src/lib/bookings/orchestrator.ts`):** `Idempotency-Key` duplicate prevention, 10-minute slot holds, coupon & Passport points calculation, **Passport Pro (`₹299/quarter`) zero-fee & 2x points**, live Razorpay order/HMAC verification (`src/lib/payments/razorpay.ts`) with automatic Sandbox fallback, and automated refund releases
+- **Unified Booking Orchestration (`src/lib/bookings/orchestrator.ts`):** `Idempotency-Key` duplicate prevention, 10-minute slot holds, coupon & Passport points calculation, **Passport Pro (`₹299/quarter`) zero-fee & 2x points**, live **Dodo Payments** checkout + Standard Webhooks verification (`src/lib/payments/dodo.ts`), Razorpay HMAC verification (`src/lib/payments/razorpay.ts`), Sandbox fallback for local dev, and automated refund releases
 - **Open Social Tables & Group Consensus (`/plans`, `/plans/[slug]`):** Shareable friend voting rooms plus solo-friendly Mumbai Open Social Tables where individuals claim seats and meet new crews
 - **AI Experience Concierge (`src/lib/ai/concierge.ts`):** Live Gemini (`GEMINI_API_KEY`) or OpenAI (`OPENAI_API_KEY`) structured itinerary planning with automatic deterministic Experience Graph fallback
 

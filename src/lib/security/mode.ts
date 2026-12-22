@@ -1,3 +1,4 @@
+import { isDodoLiveConfigured } from "@/lib/payments/dodo";
 import { isRazorpayLiveConfigured } from "@/lib/payments/razorpay";
 
 export function isDemoModeEnabled(): boolean {
@@ -5,7 +6,7 @@ export function isDemoModeEnabled(): boolean {
 }
 
 export function isSandboxPaymentAllowed(): boolean {
-  if (isRazorpayLiveConfigured()) {
+  if (isDodoLiveConfigured() || isRazorpayLiveConfigured()) {
     return false;
   }
   return isDemoModeEnabled();

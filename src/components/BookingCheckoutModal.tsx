@@ -42,6 +42,7 @@ export function BookingCheckoutModal({
   const [redeemPoints, setRedeemPoints] = useState(0);
   const [guestNotes, setGuestNotes] = useState("");
   const [gateway, setGateway] = useState<"RAZORPAY_SIM" | "CASHFREE_SIM">("RAZORPAY_SIM");
+  const [liveGatewayMode, setLiveGatewayMode] = useState<"dodo-live" | "razorpay-live" | "sandbox-sim">("sandbox-sim");
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? crypto.randomUUID()
@@ -60,14 +61,25 @@ export function BookingCheckoutModal({
   const maxUnits = offer ? Math.max(1, Math.min(12, offer.availableUnits)) : 10;
   const clampedQuantity = Math.min(Math.max(1, quantity), maxUnits);
 
-  // Close on Escape
+  // Close on Escape and inspect live payment gateway status
   useEffect(() => {
     if (!offer || !experience) return;
+    let active = true;
+    fetch("/api/health", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { paymentGateway?: "dodo-live" | "razorpay-live" | "sandbox-sim" } | null) => {
+        if (active && d?.paymentGateway) setLiveGatewayMode(d.paymentGateway);
+      })
+      .catch(() => undefined);
+
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      active = false;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [offer, experience, onClose]);
 
   // Live countdown timer when booking hold is active
@@ -187,6 +199,36 @@ export function BookingCheckoutModal({
     setError(null);
     setSubmitting(true);
     try {
+      if (liveGatewayMode === "dodo-live") {
+        const res = await fetch("/api/payments/dodo/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ purpose: "BOOKING", bookingId: booking.id }),
+        });
+        const data = (await res.json()) as {
+          checkoutUrl?: string;
+          zeroPayConfirmed?: boolean;
+          booking?: BookingRecord;
+          earnedPoints?: number;
+          error?: string;
+        };
+        if (!res.ok) {
+          setError(data.error || "Could not start Dodo Payments checkout.");
+          return;
+        }
+        if (data.zeroPayConfirmed && data.booking) {
+          setBooking(data.booking);
+          setEarnedPoints(data.earnedPoints ?? 0);
+          await refreshUser();
+          onConfirmed?.(data.booking);
+          return;
+        }
+        if (data.checkoutUrl) {
+          window.location.assign(data.checkoutUrl);
+          return;
+        }
+      }
+
       const res = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -391,42 +433,63 @@ export function BookingCheckoutModal({
               {/* Gateway Selector */}
               <div className="space-y-2">
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#141312]">
-                  Payment Gateway (Sandbox)
+                  {liveGatewayMode === "dodo-live"
+                    ? "Live Payment Checkout (Dodo Payments)"
+                    : "Payment Gateway (Sandbox)"}
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setGateway("RAZORPAY_SIM")}
-                    className={`flex items-center gap-2.5 border p-3 text-left text-xs transition ${
-                      gateway === "RAZORPAY_SIM"
-                        ? "border-[#D94E28] bg-white font-semibold text-[#141312]"
-                        : "border-[#E5DDD0] bg-[#FAF7F2] text-[#5A544C]"
-                    }`}
-                  >
-                    <CreditCard className="h-4 w-4 text-[#D94E28]" />
-                    <div>
-                      <div>Razorpay Sandbox</div>
-                      <div className="font-mono-data text-[10px] text-[#5A544C]">UPI · Cards</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGateway("CASHFREE_SIM")}
-                    className={`flex items-center gap-2.5 border p-3 text-left text-xs transition ${
-                      gateway === "CASHFREE_SIM"
-                        ? "border-[#D94E28] bg-white font-semibold text-[#141312]"
-                        : "border-[#E5DDD0] bg-[#FAF7F2] text-[#5A544C]"
-                    }`}
-                  >
-                    <CreditCard className="h-4 w-4 text-[#1A2130]" />
-                    <div>
-                      <div>Cashfree Sandbox</div>
-                      <div className="font-mono-data text-[10px] text-[#5A544C]">
-                        Netbanking · Wallets
+                {liveGatewayMode === "dodo-live" ? (
+                  <div className="flex items-center justify-between gap-3 border border-[#236B4E] bg-white p-3.5 text-xs">
+                    <div className="flex items-center gap-2.5">
+                      <CreditCard className="h-4 w-4 text-[#236B4E]" />
+                      <div>
+                        <div className="font-semibold text-[#141312]">
+                          Dodo Payments Hosted Checkout
+                        </div>
+                        <div className="font-mono-data text-[10px] text-[#5A544C]">
+                          Live UPI · Cards · Verified Webhook
+                        </div>
                       </div>
                     </div>
-                  </button>
-                </div>
+                    <span className="bg-[#E6F4EE] px-2 py-0.5 font-mono-data text-[10px] font-bold text-[#236B4E]">
+                      LIVE
+                    </span>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setGateway("RAZORPAY_SIM")}
+                      className={`flex items-center gap-2.5 border p-3 text-left text-xs transition ${
+                        gateway === "RAZORPAY_SIM"
+                          ? "border-[#D94E28] bg-white font-semibold text-[#141312]"
+                          : "border-[#E5DDD0] bg-[#FAF7F2] text-[#5A544C]"
+                      }`}
+                    >
+                      <CreditCard className="h-4 w-4 text-[#D94E28]" />
+                      <div>
+                        <div>Razorpay Sandbox</div>
+                        <div className="font-mono-data text-[10px] text-[#5A544C]">UPI · Cards</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGateway("CASHFREE_SIM")}
+                      className={`flex items-center gap-2.5 border p-3 text-left text-xs transition ${
+                        gateway === "CASHFREE_SIM"
+                          ? "border-[#D94E28] bg-white font-semibold text-[#141312]"
+                          : "border-[#E5DDD0] bg-[#FAF7F2] text-[#5A544C]"
+                      }`}
+                    >
+                      <CreditCard className="h-4 w-4 text-[#1A2130]" />
+                      <div>
+                        <div>Cashfree Sandbox</div>
+                        <div className="font-mono-data text-[10px] text-[#5A544C]">
+                          Netbanking · Wallets
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {error && (
@@ -446,7 +509,9 @@ export function BookingCheckoutModal({
                 ) : (
                   <ShieldCheck className="h-4 w-4" />
                 )}
-                Confirm &amp; Pay {formatInr(booking.totalPaidInr)}
+                {liveGatewayMode === "dodo-live" && booking.totalPaidInr > 0
+                  ? `Pay ${formatInr(booking.totalPaidInr)} via Dodo Checkout →`
+                  : `Confirm & Pay ${formatInr(booking.totalPaidInr)}`}
               </button>
             </div>
           ) : (

@@ -61,6 +61,7 @@ export default function PassportPage() {
   const [saveMessage, setSaveMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [upgradingPro, setUpgradingPro] = useState(false);
   const [proMessage, setProMessage] = useState<string | null>(null);
+  const [liveGatewayMode, setLiveGatewayMode] = useState<"dodo-live" | "razorpay-live" | "sandbox-sim">("sandbox-sim");
 
   const loadPassport = useCallback(async () => {
     try {
@@ -83,7 +84,51 @@ export default function PassportPage() {
 
   useEffect(() => {
     void loadPassport();
+    fetch("/api/health", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { paymentGateway?: "dodo-live" | "razorpay-live" | "sandbox-sim" } | null) => {
+        if (d?.paymentGateway) setLiveGatewayMode(d.paymentGateway);
+      })
+      .catch(() => undefined);
   }, [loadPassport, user?.id]);
+
+  // Verify returning Dodo checkout (?payment_id=pay_...)
+  useEffect(() => {
+    if (!user?.id || typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const paymentId = sp.get("payment_id");
+    const sessionId = sp.get("session_id");
+    if (!paymentId && !sessionId) return;
+
+    let active = true;
+    async function verifyDodoReturn() {
+      try {
+        const res = await fetch("/api/payments/dodo/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentId: paymentId ?? undefined,
+            sessionId: sessionId ?? undefined,
+          }),
+        });
+        const json = (await res.json()) as { message?: string; error?: string };
+        if (!active) return;
+        window.history.replaceState({}, "", "/passport");
+        if (!res.ok) {
+          setProMessage(json.error || "Could not verify Passport Pro payment.");
+          return;
+        }
+        setProMessage(json.message || "Passport Pro activated!");
+        await Promise.all([refreshUser(), loadPassport()]);
+      } catch {
+        if (active) setProMessage("Network error verifying Passport Pro payment.");
+      }
+    }
+    void verifyDodoReturn();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, loadPassport, refreshUser]);
 
   function toggleValue(list: string[], value: string, setter: (next: string[]) => void) {
     if (list.includes(value)) {
@@ -105,11 +150,21 @@ export default function PassportPage() {
     setUpgradingPro(true);
     setProMessage(null);
     try {
-      await fetch("/api/payments/razorpay/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purpose: "PASSPORT_PRO" }),
-      });
+      if (liveGatewayMode === "dodo-live") {
+        const res = await fetch("/api/payments/dodo/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ purpose: "PASSPORT_PRO" }),
+        });
+        const json = (await res.json()) as { checkoutUrl?: string; error?: string };
+        if (!res.ok || !json.checkoutUrl) {
+          setProMessage(json.error || "Could not start Dodo Passport Pro checkout.");
+          return;
+        }
+        window.location.assign(json.checkoutUrl);
+        return;
+      }
+
       const res = await fetch("/api/passport/upgrade", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

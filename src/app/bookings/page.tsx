@@ -27,6 +27,7 @@ export default function BookingsPage() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [cancelReasonById, setCancelReasonById] = useState<Record<string, string>>({});
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [dodoNotice, setDodoNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
@@ -78,6 +79,49 @@ export default function BookingsPage() {
       active = false;
     };
   }, [user?.id]);
+
+  // Verify returning Dodo Payments redirect (?payment_id=pay_...)
+  useEffect(() => {
+    if (!user?.id || typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const paymentId = sp.get("payment_id");
+    const sessionId = sp.get("session_id");
+    if (!paymentId && !sessionId) return;
+
+    let active = true;
+    async function verifyReturn() {
+      try {
+        const res = await fetch("/api/payments/dodo/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentId: paymentId ?? undefined,
+            sessionId: sessionId ?? undefined,
+          }),
+        });
+        const json = (await res.json()) as {
+          booking?: { freezmeBookingCode?: string };
+          error?: string;
+        };
+        if (!active) return;
+        window.history.replaceState({}, "", "/bookings");
+        if (!res.ok) {
+          setError(json.error || "Could not verify Dodo payment.");
+          return;
+        }
+        setDodoNotice(
+          `Payment verified via Dodo Payments! Booking ${json.booking?.freezmeBookingCode ?? ""} confirmed.`
+        );
+        await Promise.all([loadBookings(), refreshUser()]);
+      } catch {
+        if (active) setError("Network error verifying Dodo payment return.");
+      }
+    }
+    void verifyReturn();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, loadBookings, refreshUser]);
 
   async function handleDemoLogin() {
     setActionId("demo");
@@ -224,6 +268,13 @@ export default function BookingsPage() {
               Showing {visibleBookings.length} of {bookings.length} records
             </span>
           </div>
+
+          {dodoNotice && (
+            <div className="flex items-center gap-2 border border-[#236B4E]/40 bg-[#E6F4EE] px-4 py-3 text-xs font-semibold text-[#236B4E]">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{dodoNotice}</span>
+            </div>
+          )}
 
           {error && (
             <div className="border border-[#D94E28]/40 bg-white px-4 py-3 text-xs font-medium text-[#B93D1B]">

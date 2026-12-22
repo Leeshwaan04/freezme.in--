@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { LedgerEntryType } from "@prisma/client";
-import { prisma } from "@/lib/db";
-import { getCurrentUser, getPassportBalance } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { verifyRazorpayPaymentSignature } from "@/lib/payments/razorpay";
+import { getDodoCheckoutSession, getDodoPayment, isDodoLiveConfigured } from "@/lib/payments/dodo";
+import { activatePassportPro } from "@/lib/payments/passport-pro";
 import { isSandboxPaymentAllowed } from "@/lib/security/mode";
 
 const upgradeSchema = z.object({
@@ -11,6 +11,8 @@ const upgradeSchema = z.object({
   razorpayOrderId: z.string().optional(),
   razorpayPaymentId: z.string().optional(),
   razorpaySignature: z.string().optional(),
+  dodoSessionId: z.string().optional(),
+  dodoPaymentId: z.string().optional(),
 });
 
 export async function POST(req: Request) {
@@ -27,14 +29,43 @@ export async function POST(req: Request) {
     }
 
     const sandboxAllowed = isSandboxPaymentAllowed();
-    if (!sandboxAllowed || parsed.data.razorpayPaymentId) {
+
+    if (parsed.data.dodoPaymentId || parsed.data.dodoSessionId || isDodoLiveConfigured()) {
+      if (!sandboxAllowed || parsed.data.dodoPaymentId || parsed.data.dodoSessionId) {
+        let paymentId = parsed.data.dodoPaymentId;
+        if (!paymentId && parsed.data.dodoSessionId) {
+          const session = await getDodoCheckoutSession(parsed.data.dodoSessionId);
+          paymentId = session.payment_id ?? undefined;
+        }
+        if (!paymentId) {
+          return NextResponse.json(
+            { error: "Verified Dodo payment is required to activate Passport Pro." },
+            { status: 402 }
+          );
+        }
+        const payment = await getDodoPayment(paymentId);
+        if (
+          payment.status !== "succeeded" ||
+          payment.currency !== "INR" ||
+          payment.total_amount < 29900
+        ) {
+          return NextResponse.json(
+            { error: "Dodo payment could not be verified for ₹299 Passport Pro." },
+            { status: 402 }
+          );
+        }
+        if (payment.metadata?.userId && payment.metadata.userId !== user.id) {
+          return NextResponse.json({ error: "Payment belongs to another account." }, { status: 403 });
+        }
+      }
+    } else if (!sandboxAllowed || parsed.data.razorpayPaymentId) {
       if (
         !parsed.data.razorpayOrderId ||
         !parsed.data.razorpayPaymentId ||
         !parsed.data.razorpaySignature
       ) {
         return NextResponse.json(
-          { error: "Verified Razorpay payment is required to activate Passport Pro." },
+          { error: "Verified payment is required to activate Passport Pro." },
           { status: 402 }
         );
       }
@@ -48,40 +79,10 @@ export async function POST(req: Request) {
       }
     }
 
-    const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
-    const alreadyPro =
-      user.passportProActive && (!user.passportProExpiresAt || user.passportProExpiresAt > new Date());
-
-    const updated = await prisma.$transaction(async (tx) => {
-      const nextUser = await tx.user.update({
-        where: { id: user.id },
-        data: {
-          passportProActive: true,
-          passportProExpiresAt: expiresAt,
-        },
-      });
-
-      if (!alreadyPro) {
-        await tx.passportLedger.create({
-          data: {
-            userId: user.id,
-            pointsDelta: 250,
-            type: LedgerEntryType.BONUS,
-            category: "PASSPORT_PRO",
-            description: "Passport Pro Quarterly activated (₹299) — ₹0 fees + 2x points unlocked",
-          },
-        });
-      }
-
-      return nextUser;
-    });
-
-    const balance = await getPassportBalance(user.id);
+    const pro = await activatePassportPro(user.id);
     return NextResponse.json({
-      passportProActive: updated.passportProActive,
-      passportProExpiresAt: updated.passportProExpiresAt?.toISOString() ?? null,
-      balance,
-      message: alreadyPro
+      ...pro,
+      message: pro.alreadyPro
         ? "Passport Pro membership extended for 90 days."
         : "Passport Pro activated! +250 bonus pts & ₹0 convenience fees unlocked.",
     });
