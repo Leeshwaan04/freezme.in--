@@ -11,3 +11,5 @@ next-env.d.ts
 prisma/migrations/*_tmp/
 test-results/
 playwright-report/
+.vercel
+.env*
