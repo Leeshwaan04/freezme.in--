@@ -15,6 +15,7 @@ import { prisma } from "@/lib/db";
 import { discoverExperiences } from "@/lib/search/discovery";
 import { getMumbaiGuide, MUMBAI_GUIDES } from "@/lib/seo/mumbai-guides";
 import { ShareActions } from "@/components/ShareActions";
+import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
 
 export const dynamic = "force-dynamic";
 
@@ -43,14 +44,15 @@ export async function generateMetadata({
   }
 
   const canonical = `${siteUrl}/mumbai/${guide.slug}`;
+  const ctrTitle = `${guide.metaTitle} (2026) — Compare Prices & Zero-Fee Slots`;
 
   return {
-    title: guide.metaTitle,
+    title: ctrTitle,
     description: guide.metaDescription,
     keywords: guide.keywords,
     alternates: { canonical },
     openGraph: {
-      title: guide.metaTitle,
+      title: ctrTitle,
       description: guide.metaDescription,
       url: canonical,
       type: "website",
@@ -58,7 +60,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title: guide.metaTitle,
+      title: ctrTitle,
       description: guide.metaDescription,
     },
   };
@@ -428,6 +430,11 @@ export default async function MumbaiGuidePage({
           ))}
         </div>
       </section>
+
+      <LeadMagnetStrip
+        defaultNeighborhood={guide.discoverFilter.neighborhood || "Bandra West"}
+        defaultMood={guide.discoverFilter.mood || "date-night"}
+      />
     </div>
   );
 }

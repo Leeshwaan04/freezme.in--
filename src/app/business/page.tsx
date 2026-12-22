@@ -64,6 +64,18 @@ export default function BusinessPortalPage() {
   const [addOfferLabel, setAddOfferLabel] = useState("Direct Merchant Zero Fee");
   const [addSeatSummary, setAddSeatSummary] = useState("Front Acoustic Row");
 
+  // Public B2B Venue Lead Inquiry Form
+  const [leadVenueName, setLeadVenueName] = useState("");
+  const [leadCategory, setLeadCategory] = useState<(typeof CATEGORIES)[number]>("DINING");
+  const [leadNeighborhood, setLeadNeighborhood] = useState("Bandra West");
+  const [leadContactName, setLeadContactName] = useState("");
+  const [leadEmail, setLeadEmail] = useState("");
+  const [leadPhone, setLeadPhone] = useState("");
+  const [leadLink, setLeadLink] = useState("");
+  const [leadNotes, setLeadNotes] = useState("");
+  const [leadSubmitting, setLeadSubmitting] = useState(false);
+  const [leadStatus, setLeadStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
   const loadInventory = useCallback(async () => {
     const res = await fetch("/api/business/inventory", { cache: "no-store" });
     if (!res.ok) {
@@ -185,6 +197,47 @@ export default function BusinessPortalPage() {
     }
   }
 
+  async function handleSubmitVenueLead(e: FormEvent) {
+    e.preventDefault();
+    setLeadSubmitting(true);
+    setLeadStatus(null);
+    try {
+      const res = await fetch("/api/business/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          venueName: leadVenueName,
+          category: leadCategory,
+          neighborhood: leadNeighborhood,
+          contactName: leadContactName,
+          email: leadEmail,
+          phone: leadPhone || undefined,
+          websiteOrIg: leadLink || undefined,
+          notes: leadNotes || undefined,
+        }),
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        setLeadStatus({ ok: false, text: json.error || "Could not submit application." });
+        return;
+      }
+      setLeadStatus({
+        ok: true,
+        text: json.message || "Venue application received! Confirmation emailed.",
+      });
+      setLeadVenueName("");
+      setLeadContactName("");
+      setLeadEmail("");
+      setLeadPhone("");
+      setLeadLink("");
+      setLeadNotes("");
+    } catch {
+      setLeadStatus({ ok: false, text: "Network error submitting venue inquiry." });
+    } finally {
+      setLeadSubmitting(false);
+    }
+  }
+
   const stats = data?.stats;
 
   return (
@@ -221,32 +274,161 @@ export default function BusinessPortalPage() {
         )}
       </div>
 
-      {/* Role Gate Banner if not Partner/Admin */}
+      {/* Public B2B Venue Onboarding + Partner Auth Gate */}
       {!canManage ? (
-        <div className="border border-[#C98A2C] bg-[#FFFDF8] p-8 text-center space-y-4">
-          <Store className="mx-auto h-10 w-10 text-[#C98A2C]" />
-          <div className="space-y-1.5 max-w-lg mx-auto">
-            <h2 className="font-serif-display text-3xl text-[#141312]">
-              Partner or Admin Authentication Required
-            </h2>
-            <p className="text-xs leading-relaxed text-[#5A544C]">
-              Merchant inventory, guest bookings, and payout ledgers are RBAC-protected. Sign in as
-              a Partner or use <strong>Demo Merchant Partner (Rhea)</strong> in sandbox mode.
-            </p>
+        <div className="space-y-8">
+          <div className="grid grid-cols-1 gap-8 border border-[#E5DDD0] bg-white p-6 sm:p-8 lg:grid-cols-12">
+            <div className="lg:col-span-5 space-y-4">
+              <span className="font-mono-data inline-block bg-[#E6F4EE] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#236B4E]">
+                Free Venue Onboarding · T+2 Settlement
+              </span>
+              <h2 className="font-serif-display text-3xl text-[#141312]">
+                List Your Mumbai Venue or Experience on Freezme
+              </h2>
+              <p className="text-sm leading-relaxed text-[#5A544C]">
+                Join Stage-1 Direct Supply across Bandra, Lower Parel, Colaba, and Juhu. Get
+                intent-matched group &amp; date-night bookings, Open Social Table demand, and SEO
+                discovery with zero upfront cost.
+              </p>
+              <ul className="space-y-2 text-xs text-[#141312]">
+                <li>• Dedicated canonical venue page on Google &amp; AI Concierge recommendations</li>
+                <li>• ₹0 convenience fee positioning vs ticketing aggregators</li>
+                <li>• Shareable Partner Backlink Badge &amp; instant payout tracking</li>
+              </ul>
+            </div>
+
+            <form
+              onSubmit={(e) => void handleSubmitVenueLead(e)}
+              className="lg:col-span-7 border border-[#E5DDD0] bg-[#FAF7F2] p-5 space-y-3"
+            >
+              <p className="text-xs font-bold uppercase tracking-wider text-[#141312]">
+                Partner With Freezme (Get Onboarded in 24 Hours)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={leadVenueName}
+                  onChange={(e) => setLeadVenueName(e.target.value)}
+                  placeholder="Venue / Studio / Organizer Name"
+                  className="border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+                />
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={leadContactName}
+                  onChange={(e) => setLeadContactName(e.target.value)}
+                  placeholder="Your Name & Role"
+                  className="border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+                />
+                <select
+                  value={leadCategory}
+                  onChange={(e) => setLeadCategory(e.target.value as (typeof CATEGORIES)[number])}
+                  aria-label="Venue category"
+                  className="border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={leadNeighborhood}
+                  onChange={(e) => setLeadNeighborhood(e.target.value)}
+                  aria-label="Venue neighborhood"
+                  className="border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+                >
+                  {NEIGHBORHOODS.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="email"
+                  required
+                  value={leadEmail}
+                  onChange={(e) => setLeadEmail(e.target.value)}
+                  placeholder="Business email"
+                  className="border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+                />
+                <input
+                  type="tel"
+                  value={leadPhone}
+                  onChange={(e) => setLeadPhone(e.target.value)}
+                  placeholder="Phone / WhatsApp (Optional)"
+                  className="border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+                />
+              </div>
+              <input
+                type="text"
+                value={leadLink}
+                onChange={(e) => setLeadLink(e.target.value)}
+                placeholder="Website, Instagram @handle, or booking URL (Optional)"
+                className="w-full border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+              />
+              <textarea
+                rows={2}
+                value={leadNotes}
+                onChange={(e) => setLeadNotes(e.target.value)}
+                placeholder="Pricing range, weekly schedule, or Open Social Table interest (Optional)"
+                className="w-full border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+              />
+              {leadStatus && (
+                <p
+                  className={`px-3 py-2 text-xs font-medium ${
+                    leadStatus.ok
+                      ? "bg-[#E6F4EE] text-[#236B4E]"
+                      : "bg-[#D94E28]/10 text-[#B93D1B]"
+                  }`}
+                >
+                  {leadStatus.text}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={leadSubmitting}
+                className="flex w-full items-center justify-center gap-2 bg-[#D94E28] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-[#B93D1B] disabled:opacity-60"
+              >
+                {leadSubmitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <PlusCircle className="h-3.5 w-3.5" />
+                )}
+                Submit Venue Partnership Inquiry
+              </button>
+            </form>
           </div>
-          <button
-            type="button"
-            disabled={switchingRole}
-            onClick={() => void handleSwitchPartner()}
-            className="inline-flex items-center gap-2 bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] disabled:opacity-60"
-          >
-            {switchingRole ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Store className="h-3.5 w-3.5 text-[#C98A2C]" />
-            )}
-            Switch to Rhea (1-Click Partner)
-          </button>
+
+          <div className="border border-[#C98A2C] bg-[#FFFDF8] p-8 text-center space-y-4">
+            <Store className="mx-auto h-10 w-10 text-[#C98A2C]" />
+            <div className="space-y-1.5 max-w-lg mx-auto">
+              <h2 className="font-serif-display text-3xl text-[#141312]">
+                Partner or Admin Authentication Required
+              </h2>
+              <p className="text-xs leading-relaxed text-[#5A544C]">
+                Already an onboarded merchant? Sign in as a Partner (or use{" "}
+                <strong>Demo Merchant Partner (Rhea)</strong> in sandbox mode) to manage live slots
+                and settlements.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={switchingRole}
+              onClick={() => void handleSwitchPartner()}
+              className="inline-flex items-center gap-2 bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] disabled:opacity-60"
+            >
+              {switchingRole ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Store className="h-3.5 w-3.5 text-[#C98A2C]" />
+              )}
+              Switch to Rhea (1-Click Partner)
+            </button>
+          </div>
         </div>
       ) : (
         <>

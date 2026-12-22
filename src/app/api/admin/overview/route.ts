@@ -43,6 +43,7 @@ export async function GET() {
       coupons,
       recentSearches,
       waitlistCount,
+      merchantLeadCount,
       itineraryCount,
       groupPlanCount,
       analyticsGroups,
@@ -63,6 +64,7 @@ export async function GET() {
       prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }),
       prisma.searchLog.findMany({ orderBy: { createdAt: "desc" }, take: 15 }),
       prisma.earlyAccessLead.count(),
+      prisma.merchantLead.count(),
       prisma.itinerary.count(),
       prisma.groupPlan.count(),
       prisma.analyticsEvent.groupBy({
@@ -92,6 +94,7 @@ export async function GET() {
       },
       validationMetrics: {
         waitlistCount,
+        merchantLeadCount,
         itineraryCount,
         groupPlanCount,
         searchLogCount: recentSearches.length,

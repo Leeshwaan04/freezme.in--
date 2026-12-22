@@ -22,6 +22,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.95,
     },
     {
+      url: `${siteUrl}/itineraries`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.9,
+    },
+    {
       url: `${siteUrl}/compare-fees`,
       lastModified: now,
       changeFrequency: "daily",
@@ -49,13 +55,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   try {
-    const [experiences, openTables] = await Promise.all([
+    const [experiences, openTables, itineraries] = await Promise.all([
       prisma.experienceCatalog.findMany({
         select: { slug: true, updatedAt: true },
         orderBy: { rating: "desc" },
       }),
       prisma.groupPlan.findMany({
         where: { isOpenMeetup: true },
+        select: { slug: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+      }),
+      prisma.itinerary.findMany({
+        where: { slug: { not: null } },
         select: { slug: true, createdAt: true },
         orderBy: { createdAt: "desc" },
         take: 30,
@@ -76,7 +88,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     }));
 
-    return [...staticEntries, ...guideEntries, ...expEntries, ...tableEntries];
+    const itineraryEntries: MetadataRoute.Sitemap = itineraries
+      .filter((i): i is { slug: string; createdAt: Date } => Boolean(i.slug))
+      .map((i) => ({
+        url: `${siteUrl}/itineraries/${i.slug}`,
+        lastModified: i.createdAt,
+        changeFrequency: "weekly",
+        priority: 0.85,
+      }));
+
+    return [...staticEntries, ...guideEntries, ...expEntries, ...tableEntries, ...itineraryEntries];
   } catch {
     return [...staticEntries, ...guideEntries];
   }

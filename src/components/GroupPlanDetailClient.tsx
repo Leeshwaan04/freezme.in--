@@ -95,6 +95,7 @@ export function GroupPlanDetailClient({
 
   // Supplier Compare & Booking
   const [compareExpId, setCompareExpId] = useState<string | null>(null);
+  const [compareQty, setCompareQty] = useState<number | null>(null);
   const [checkoutState, setCheckoutState] = useState<{
     offer: ComparedOffer;
     experience: ExperienceSummary;
@@ -749,9 +750,26 @@ export function GroupPlanDetailClient({
                       </button>
                     </div>
 
+                    {plan.isOpenMeetup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCompareQty(1);
+                          setCompareExpId(item.experienceId);
+                        }}
+                        className="flex w-full items-center justify-center gap-1.5 bg-[#236B4E] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#19513A]"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" />
+                        Book My Solo Seat (1x · {formatInr(item.experience.indicativePriceInr)})
+                      </button>
+                    )}
+
                     <button
                       type="button"
-                      onClick={() => setCompareExpId(item.experienceId)}
+                      onClick={() => {
+                        setCompareQty(plan.partySize);
+                        setCompareExpId(item.experienceId);
+                      }}
                       className="flex w-full items-center justify-center gap-1.5 bg-[#141312] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#D94E28]"
                     >
                       <Layers className="h-3.5 w-3.5" />
@@ -819,15 +837,20 @@ export function GroupPlanDetailClient({
 
       <SupplierCompareDrawer
         experienceId={compareExpId}
-        partySize={plan.partySize}
-        onClose={() => setCompareExpId(null)}
+        partySize={compareQty ?? (plan.isOpenMeetup ? 1 : plan.partySize)}
+        onClose={() => {
+          setCompareExpId(null);
+          setCompareQty(null);
+        }}
         onJumpExperience={(nextId) => setCompareExpId(nextId)}
         onSelectOffer={(offer, experience) => {
+          const chosenQty = compareQty ?? (plan.isOpenMeetup ? 1 : plan.partySize);
           setCompareExpId(null);
+          setCompareQty(null);
           setCheckoutState({
             offer,
             experience,
-            quantity: plan.partySize,
+            quantity: chosenQty,
           });
         }}
       />
@@ -835,7 +858,7 @@ export function GroupPlanDetailClient({
       <BookingCheckoutModal
         offer={checkoutState?.offer ?? null}
         experience={checkoutState?.experience ?? null}
-        defaultQuantity={checkoutState?.quantity ?? plan.partySize}
+        defaultQuantity={checkoutState?.quantity ?? (plan.isOpenMeetup ? 1 : plan.partySize)}
         onClose={() => setCheckoutState(null)}
         onConfirmed={() => {
           void handleStatusChange("BOOKED");

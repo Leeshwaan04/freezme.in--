@@ -11,6 +11,8 @@ export default function robots(): MetadataRoute.Robots {
           "/experiences/",
           "/mumbai",
           "/mumbai/",
+          "/itineraries",
+          "/itineraries/",
           "/compare-fees",
           "/plans",
           "/plans/",

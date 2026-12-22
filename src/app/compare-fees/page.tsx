@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Layers, ShieldCheck, Sparkles } from "lucide-rea
 import { prisma } from "@/lib/db";
 import { getLiveComparedOffers, type ComparedOffer } from "@/lib/partners/registry";
 import { ShareActions } from "@/components/ShareActions";
+import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
 
 export const dynamic = "force-dynamic";
 
@@ -207,6 +208,8 @@ export default async function CompareFeesIndexPage() {
           </table>
         </div>
       </section>
+
+      <LeadMagnetStrip compactTitle="Get Zero-Fee Alerts + ₹200 Off (FREEZME200)" />
     </div>
   );
 }

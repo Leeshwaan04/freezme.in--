@@ -1360,7 +1360,7 @@ export function HomeExperienceOS({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {experiences.map((exp) => (
+            {experiences.map((exp, idx) => (
               <article
                 key={exp.id}
                 className="group flex flex-col justify-between border border-[#E5DDD0] bg-white transition hover:-translate-y-0.5 hover:border-[#141312]/40 hover:shadow-lg"
@@ -1375,6 +1375,7 @@ export function HomeExperienceOS({
                       src={exp.imageUrl}
                       alt={exp.title}
                       fill
+                      loading={idx < 3 ? "eager" : "lazy"}
                       className="object-cover transition duration-500 group-hover:scale-105"
                       sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 400px"
                     />
@@ -1490,19 +1491,21 @@ export function HomeExperienceOS({
         )}
       </section>
 
-      {/* SECTION 4: 30-DAY VALIDATION EARLY-ACCESS STRIP */}
+      {/* SECTION 4: WEEKEND PLAN & ₹200 COUPON LEAD MAGNET */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 border border-[#E5DDD0] bg-[#F3ECE1] p-6 sm:p-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-6 space-y-3">
             <span className="font-mono-data inline-block border border-[#D94E28]/30 bg-white px-2.5 py-0.5 text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-              30-Day Mumbai Validation · Founder Cohort
+              Freezme Mumbai · Weekend Dispatch
             </span>
             <h2 className="font-serif-display text-3xl sm:text-4xl text-[#141312]">
-              Vision A — We own the intent, the Experience Graph, and the unified Passport.
+              Get This Weekend&apos;s Secret Mumbai Plans + ₹200 Off (FREEZME200)
             </h2>
             <p className="text-sm leading-relaxed text-[#5A544C]">
-              Join 500+ Mumbai explorers testing our Stage-1 direct merchant supply across Bandra,
-              Lower Parel, Colaba, and Juhu before we unlock Pune &amp; Bengaluru.
+              Drop your email once and receive instant code{" "}
+              <strong className="font-mono-data text-[#141312]">FREEZME200</strong> (₹200 off bookings
+              ₹999+) plus top zero-fee experiences curated around Bandra, Lower Parel, Colaba &amp;
+              Juhu.
             </p>
           </div>
 
@@ -1578,7 +1581,7 @@ export function HomeExperienceOS({
               ) : (
                 <Sparkles className="h-4 w-4 text-[#C98A2C]" />
               )}
-              Join Mumbai Early Access Cohort
+              Send My FREEZME200 Code &amp; Weekend Plan
             </button>
           </form>
         </div>

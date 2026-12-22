@@ -54,6 +54,10 @@ export function BookingCheckoutModal({
   const [needsAuth, setNeedsAuth] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [authSwitching, setAuthSwitching] = useState(false);
+  const [otpEmail, setOtpEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpMessage, setOtpMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(600);
 
@@ -189,6 +193,61 @@ export function BookingCheckoutModal({
           : `frz-${Date.now()}`;
       setIdempotencyKey(freshKey);
       await initiateHold(freshKey, true);
+    } finally {
+      setAuthSwitching(false);
+    }
+  }
+
+  async function handleSendOtpInCheckout() {
+    if (!otpEmail.trim()) return;
+    setAuthSwitching(true);
+    setError(null);
+    setOtpMessage(null);
+    try {
+      const res = await fetch("/api/auth/otp/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: otpEmail.trim() }),
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        setError(json.error || "Could not send 6-digit code.");
+        return;
+      }
+      setOtpSent(true);
+      setOtpMessage(json.message || `6-digit code emailed to ${otpEmail.trim()}.`);
+    } catch {
+      setError("Network error requesting email code.");
+    } finally {
+      setAuthSwitching(false);
+    }
+  }
+
+  async function handleVerifyOtpAndProceed() {
+    if (!otpEmail.trim() || otpCode.length !== 6) return;
+    setAuthSwitching(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: otpEmail.trim(), code: otpCode }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Invalid or expired verification code.");
+        return;
+      }
+      await refreshUser();
+      setNeedsAuth(false);
+      const freshKey =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `frz-${Date.now()}`;
+      setIdempotencyKey(freshKey);
+      await initiateHold(freshKey, true);
+    } catch {
+      setError("Network error verifying email code.");
     } finally {
       setAuthSwitching(false);
     }
@@ -666,6 +725,21 @@ export function BookingCheckoutModal({
                     )}
                   </span>
                 </div>
+                {!isPro && rawFeePreview > 0 && (
+                  <div className="flex items-center justify-between bg-[#FFFDF8] border border-[#C98A2C]/40 px-2.5 py-1.5 text-[11px]">
+                    <span className="text-[#5A544C]">
+                      Waive this <strong className="text-[#141312]">{formatInr(rawFeePreview)}</strong>{" "}
+                      fee with Passport Pro (₹299/90d)
+                    </span>
+                    <Link
+                      href="/passport"
+                      onClick={onClose}
+                      className="font-semibold text-[#D94E28] hover:underline shrink-0 ml-2"
+                    >
+                      Unlock →
+                    </Link>
+                  </div>
+                )}
                 {(partnerDiscountPreview > 0 || estimatedCoupon > 0) && (
                   <div className="flex justify-between text-[#236B4E]">
                     <span>Partner &amp; Coupon Savings</span>
@@ -686,25 +760,75 @@ export function BookingCheckoutModal({
                 </div>
               </div>
 
-              {/* Inline 401 Auth Prompt with 1-click Demo Login */}
+              {/* Inline 401 Passwordless Email OTP + Sandbox Demo Login */}
               {needsAuth && (
                 <div className="border border-[#D94E28] bg-[#FFFDF9] p-4 space-y-3">
                   <p className="text-xs font-semibold text-[#141312]">
-                    Sign in required to reserve a 10-minute inventory hold.
+                    Instant 1-step email verification (no password needed) to lock your 10:00 hold:
                   </p>
-                  <button
-                    type="button"
-                    disabled={authSwitching}
-                    onClick={() => void handleDemoConsumerAndProceed()}
-                    className="flex w-full items-center justify-center gap-2 bg-[#1A2130] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#D94E28]"
-                  >
-                    {authSwitching ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <UserCheck className="h-3.5 w-3.5 text-[#C98A2C]" />
-                    )}
-                    Continue as Demo Consumer Aarav (Instant Lock)
-                  </button>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="email"
+                      value={otpEmail}
+                      onChange={(e) => {
+                        setOtpEmail(e.target.value);
+                        if (otpSent) setOtpSent(false);
+                      }}
+                      placeholder="Enter your email for 6-digit code"
+                      className="flex-1 border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+                    />
+                    <button
+                      type="button"
+                      disabled={authSwitching || !otpEmail.trim()}
+                      onClick={() => void handleSendOtpInCheckout()}
+                      className="bg-[#D94E28] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#B93D1B] disabled:opacity-50"
+                    >
+                      {otpSent ? "Resend Code" : "Send 6-Digit Code"}
+                    </button>
+                  </div>
+
+                  {otpSent && (
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        placeholder="6-digit code"
+                        className="font-mono-data tracking-[0.2em] flex-1 border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
+                      />
+                      <button
+                        type="button"
+                        disabled={authSwitching || otpCode.length !== 6}
+                        onClick={() => void handleVerifyOtpAndProceed()}
+                        className="bg-[#236B4E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#19513A] disabled:opacity-50"
+                      >
+                        Verify &amp; Lock Hold
+                      </button>
+                    </div>
+                  )}
+
+                  {otpMessage && (
+                    <p className="text-[11px] font-medium text-[#236B4E]">{otpMessage}</p>
+                  )}
+
+                  {liveGatewayMode === "sandbox-sim" && (
+                    <button
+                      type="button"
+                      disabled={authSwitching}
+                      onClick={() => void handleDemoConsumerAndProceed()}
+                      className="flex w-full items-center justify-center gap-2 bg-[#1A2130] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#D94E28]"
+                    >
+                      {authSwitching ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <UserCheck className="h-3.5 w-3.5 text-[#C98A2C]" />
+                      )}
+                      Continue as Demo Consumer Aarav (Instant Lock)
+                    </button>
+                  )}
                 </div>
               )}
 

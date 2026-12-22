@@ -84,7 +84,12 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/mumbai" className="hover:text-[#D94E28] transition font-semibold text-[#D94E28]">
-                  All 24 Mumbai Guides →
+                  All 30 Mumbai Guides →
+                </Link>
+              </li>
+              <li>
+                <Link href="/itineraries" className="hover:text-[#D94E28] transition">
+                  Complete Weekend Itineraries
                 </Link>
               </li>
               <li>

@@ -601,6 +601,134 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
       },
     ],
   },
+
+  // === COMBINATORIAL HUB x INTENT LANDERS ===
+  {
+    slug: "bandra-date-night",
+    group: "Intent",
+    h1: "Best Date Night Ideas in Bandra West & Khar (2026)",
+    metaTitle: "Date Night Ideas in Bandra West & Khar, Mumbai",
+    metaDescription:
+      "Plan a Bandra date night pairing single-origin Pali Hill coffee tastings, underground Khar comedy, and boutique luxury screens under your budget.",
+    eyebrow: "Bandra Couple Guide · Intent × Hub",
+    intro:
+      "Keep travel time under 10 minutes: Pali Hill cafes, Khar comedy rooms, Carter Road courts, and BKC boutique cinemas combined cleanly.",
+    conciergePrompt: "Romantic date night in Bandra West for 2 under ₹4,500",
+    keywords: ["bandra date night ideas", "couple cafes bandra west", "romantic evening khar"],
+    discoverFilter: { neighborhood: "Bandra West", mood: "date-night", partySize: 2 },
+    faqs: [
+      {
+        question: "What is an ideal Bandra date itinerary under ₹4,500?",
+        answer:
+          "Pair an afternoon craft coffee tasting in Pali Hill with an evening Khar stand-up showcase and late dessert along Bandra West.",
+      },
+    ],
+  },
+  {
+    slug: "bandra-comedy",
+    group: "Category & Budget",
+    h1: "Stand-Up Comedy Clubs & Night Shows in Bandra & Khar",
+    metaTitle: "Best Comedy Shows in Bandra & Khar, Mumbai",
+    metaDescription:
+      "Compare direct box-office vs aggregator convenience fees for Bandra and Khar underground stand-up comedy rooms tonight and this weekend.",
+    eyebrow: "Bandra Hub Guide · Live Comedy",
+    intro:
+      "Skip inflated third-party convenience fees on Bandra & Khar stand-up rooms—compare Direct zero-fee tickets alongside BookMyShow and District.",
+    conciergePrompt: "Comedy show and coffee in Bandra West for 2 under ₹2,500",
+    keywords: ["comedy show bandra", "the habitat khar shows", "stand up comedy khar"],
+    discoverFilter: { neighborhood: "Bandra West", category: "EVENTS" },
+    faqs: [
+      {
+        question: "How early should we reach Khar & Bandra comedy venues?",
+        answer:
+          "Intimate 90-seat rooms open doors 20 minutes prior to showtime; booking via Freezme keeps both QR tickets and adjacent coffee stops synced.",
+      },
+    ],
+  },
+  {
+    slug: "lower-parel-with-friends",
+    group: "Intent",
+    h1: "Best Group Outings & Activities With Friends in Lower Parel",
+    metaTitle: "Things to Do With Friends in Lower Parel, Mumbai",
+    metaDescription:
+      "Race electric karts at Kamala Mills, split costs transparently, and vote on post-race hangout spots in Lower Parel & Worli.",
+    eyebrow: "Lower Parel Crew Guide · Intent × Hub",
+    intro:
+      "High-energy group hangs around Lower Parel mill compounds—ideal for college squads, birthdays, and Friday post-office crews.",
+    conciergePrompt: "Group activity and dinner in Lower Parel for 4 friends under ₹8,000",
+    keywords: ["group outing lower parel", "kamala mills activities friends", "parel team outing"],
+    discoverFilter: { neighborhood: "Lower Parel", partySize: 4 },
+    faqs: [
+      {
+        question: "Can 4–8 friends vote before booking Lower Parel outings?",
+        answer:
+          "Yes—start a Freezme Group Plan room, share the link on WhatsApp, and track votes plus exact per-person share before locking heats.",
+      },
+    ],
+  },
+  {
+    slug: "colaba-adventure",
+    group: "Intent",
+    h1: "Sunrise Kayaking, Escape Rooms & Adventures in Colaba",
+    metaTitle: "Outdoor & Escape Adventure Ideas in Colaba, South Mumbai",
+    metaDescription:
+      "Paddle off Apollo Bunder at dawn or team up inside Colaba heist escape rooms with transparent live pricing.",
+    eyebrow: "South Mumbai Adventure · Intent × Hub",
+    intro:
+      "Coastal mornings and adrenaline puzzles across Colaba—bookable solo via Open Social Tables or together with your crew.",
+    conciergePrompt: "Adventure day in Colaba for 2 under ₹3,500",
+    keywords: ["colaba kayaking", "colaba escape room", "adventure colaba mumbai"],
+    discoverFilter: { neighborhood: "Colaba", mood: "adventure", partySize: 2 },
+    faqs: [
+      {
+        question: "Can solo travelers join Colaba sea kayaking?",
+        answer:
+          "Yes—our Sunday Sunrise Sea Kayak & Irani Chai Open Table lets solo attendees reserve a single ₹1,000 seat safely at Apollo Bunder.",
+      },
+    ],
+  },
+  {
+    slug: "mumbai-couples-under-5000",
+    group: "Category & Budget",
+    h1: "Best Couple Date Plans in Mumbai Under ₹5,000 Total",
+    metaTitle: "Complete Mumbai Couple Date Ideas Under ₹5,000",
+    metaDescription:
+      "Curated multi-stop Mumbai date experiences under ₹2,500 per person—rooftop dining, vinyl jazz, boutique cinema, pottery, and specialty coffee.",
+    eyebrow: "Mumbai Couple Value · Under ₹5,000 for Two",
+    intro:
+      "Every experience below fits comfortably inside ₹2,500/person—letting couples bundle two or three stops within ₹5,000 total.",
+    conciergePrompt: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
+    keywords: ["date ideas mumbai under 5000", "couple outing mumbai budget", "affordable date mumbai"],
+    discoverFilter: { mood: "date-night", maxBudgetInr: 5000, partySize: 2 },
+    faqs: [
+      {
+        question: "Can I use coupon FREEZME200 on couple date bookings?",
+        answer:
+          "Yes—apply coupon code FREEZME200 at checkout for ₹200 off eligible bookings ₹999+.",
+      },
+    ],
+  },
+  {
+    slug: "powai-team-outings",
+    group: "Intent",
+    h1: "Team Outings, Bowling & Group Hangouts in Powai, Mumbai",
+    metaTitle: "Team Outings & Group Activities in Powai, Mumbai",
+    metaDescription:
+      "Plan startup team socials, birthday bowling tournaments, and lakeside group hangouts in Powai with group budget splits.",
+    eyebrow: "Powai Group Guide · Teams & Crews",
+    intro:
+      "Built for Hiranandani / Powai startup teams and college groups seeking effortless evening games and transparent split costs.",
+    conciergePrompt: "Corporate team bowling and social outing in Powai for 6 under ₹8,000",
+    keywords: ["team outing powai", "corporate activities powai", "bowling powai mumbai"],
+    discoverFilter: { neighborhood: "Powai", partySize: 4 },
+    faqs: [
+      {
+        question: "Does Freezme support group sizes of 6 or more in Powai?",
+        answer:
+          "Yes—Powai craft bowling and arcade setups accommodate groups cleanly alongside group voting links.",
+      },
+    ],
+  },
 ];
 
 export function getMumbaiGuide(slug: string): MumbaiGuideDefinition | undefined {

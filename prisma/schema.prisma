@@ -359,6 +359,7 @@ model Coupon {
 
 model Itinerary {
   id                String          @id @default(cuid())
+  slug              String?         @unique
   title             String
   prompt            String
   city              String          @default("Mumbai")
@@ -489,4 +490,31 @@ model AnalyticsEvent {
   createdAt DateTime @default(now())
 
   @@index([eventName, createdAt])
+}
+
+model EmailOtpChallenge {
+  id        String   @id @default(cuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  consumed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}
+
+model MerchantLead {
+  id           String   @id @default(cuid())
+  venueName    String
+  category     String
+  neighborhood String
+  contactName  String
+  email        String
+  phone        String?
+  websiteOrIg  String?
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
 }

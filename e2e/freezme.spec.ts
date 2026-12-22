@@ -59,6 +59,8 @@ test.describe("Freezme Cross-Device Compatibility & Core Rendering", () => {
       "/",
       "/experiences/habitat-comedy-underground",
       "/mumbai/date-night",
+      "/itineraries",
+      "/itineraries/saturday-bandra-date-night-under-5000",
       "/plans",
       "/plans/solo-coffee-bandra",
       "/passport",
@@ -235,10 +237,11 @@ test.describe("Freezme Full End-to-End User Flows & VAPT Verification", () => {
     await coffeeCard.getByRole("button", { name: /Confirm Seat/i }).click();
     await expect(coffeeCard.getByText(/Seat claimed for Mehek/i)).toBeVisible();
 
-    // Navigate to room and verify persistence + cast LOVE vote
+    // Navigate to room and verify persistence, Solo Seat (1x) button, +2 vote
     await coffeeCard.getByRole("link", { name: /Open Room/i }).click();
     await expect(page).toHaveURL(/\/plans\/solo-coffee-bandra/);
     await expect(page.getByText("Mehek")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Book My Solo Seat \(1x/i }).first()).toBeVisible();
 
     await page.getByRole("button", { name: /\+2/i }).first().click();
     await page.reload({ waitUntil: "networkidle" });
@@ -277,8 +280,14 @@ test.describe("Freezme Full End-to-End User Flows & VAPT Verification", () => {
     await page.getByRole("button", { name: /Save Preference Graph/i }).click();
     await expect(page.getByText(/Preference Graph saved/i)).toBeVisible();
 
-    // 2. Partner Portal RBAC switch + add live slot
+    // 2. Public Venue Lead submission + Partner Portal RBAC switch + add live slot
     await page.goto("/business", { waitUntil: "networkidle" });
+    await page.getByPlaceholder("Venue / Studio / Organizer Name").fill("E2E Bandra Vinyl Lounge");
+    await page.getByPlaceholder("Your Name & Role").fill("Kabir Founder");
+    await page.getByPlaceholder("Business email").fill("kabir-e2e@vinyl.in");
+    await page.getByRole("button", { name: /Submit Venue Partnership Inquiry/i }).click();
+    await expect(page.getByText(/Application received for E2E Bandra Vinyl Lounge/i)).toBeVisible();
+
     await page.getByRole("button", { name: /Switch to Rhea/i }).first().click();
     await expect(page.getByText("Direct Merchant Inventory")).toBeVisible();
 
@@ -314,9 +323,12 @@ test.describe("Freezme Full End-to-End User Flows & VAPT Verification", () => {
     expect(sitemapRes.status()).toBe(200);
     const sitemapXml = await sitemapRes.text();
     expect(sitemapXml).toContain("/mumbai");
+    expect(sitemapXml).toContain("/itineraries");
+    expect(sitemapXml).toContain("/itineraries/saturday-bandra-date-night-under-5000");
     expect(sitemapXml).toContain("/compare-fees");
     expect(sitemapXml).toContain("/experiences/habitat-comedy-underground");
     expect(sitemapXml).toContain("/mumbai/date-night");
+    expect(sitemapXml).toContain("/mumbai/bandra-date-night");
     expect(sitemapXml).toContain("/mumbai/under-1000");
     expect(sitemapXml).toContain("/plans/solo-coffee-bandra");
 
@@ -366,6 +378,36 @@ test.describe("Freezme Full End-to-End User Flows & VAPT Verification", () => {
 
     await page.goto("/mumbai/solo-meetups", { waitUntil: "networkidle" });
     await expect(page.getByText(/Verified Public Venue/i).first()).toBeVisible();
+    await assertNoOverflowAndImagesLoaded(page);
+
+    // Passwordless Email OTP modal UI check (requests code cleanly)
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Sign In/i }).first().click();
+    const authDialog = page.getByRole("dialog", { name: /Enter Mumbai Experience OS/i });
+    await authDialog.getByRole("button", { name: /Email Code/i }).click();
+    await authDialog.getByPlaceholder("you@domain.com").fill("e2e-otp@freezme.in");
+    await authDialog.getByRole("button", { name: /Send 6-Digit Email Code/i }).click();
+    await expect(authDialog.getByPlaceholder("123456")).toBeVisible();
+    await authDialog.getByRole("button", { name: "Close sign in dialog" }).click();
+
+    // Crawlable Itinerary Hub & Canonical Itinerary Page + TouristTrip JSON-LD + OG card
+    await page.goto("/itineraries", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("heading", { name: /Ready-to-Book Mumbai Weekend Itineraries/i })
+    ).toBeVisible();
+    await assertNoOverflowAndImagesLoaded(page);
+
+    await page.goto("/itineraries/saturday-bandra-date-night-under-5000", {
+      waitUntil: "networkidle",
+    });
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Saturday Date Plan/i })
+    ).toBeVisible();
+    const itinOgRes = await request.get(
+      "/itineraries/saturday-bandra-date-night-under-5000/opengraph-image"
+    );
+    expect(itinOgRes.status()).toBe(200);
+    expect(itinOgRes.headers()["content-type"]).toContain("image/png");
     await assertNoOverflowAndImagesLoaded(page);
 
     // Dynamic WhatsApp/OG metadata + Safety Charter on Open Social Table

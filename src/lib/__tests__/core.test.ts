@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "@/lib/auth";
+import { hashEmailOtp, verifyEmailOtpHash } from "@/lib/auth-otp";
 import { extractIntentFromPrompt, generateConciergeItinerary } from "@/lib/ai/concierge";
 import { haversineKm, discoverExperiences } from "@/lib/search/discovery";
 import { getLiveComparedOffers } from "@/lib/partners/registry";
@@ -253,10 +254,29 @@ describe("Freezme Core Marketplace Infrastructure", () => {
     ).toBe(false);
   });
 
-  it("exposes 24 curated Mumbai SEO guides with live matches & persists analytics funnel events", async () => {
-    expect(MUMBAI_GUIDES.length).toBeGreaterThanOrEqual(24);
+  it("exposes 30+ curated Mumbai SEO guides, validates OTP hashing & seeded itinerary slugs", async () => {
+    expect(MUMBAI_GUIDES.length).toBeGreaterThanOrEqual(30);
     expect(getMumbaiGuide("date-night")).toBeDefined();
+    expect(getMumbaiGuide("bandra-date-night")).toBeDefined();
     expect(getMumbaiGuide("nonexistent-mumbai-guide")).toBeUndefined();
+
+    const otpHash = hashEmailOtp("Guest@Freezme.in", "482910");
+    expect(verifyEmailOtpHash("guest@freezme.in", "482910", otpHash)).toBe(true);
+    expect(verifyEmailOtpHash("guest@freezme.in", "000000", otpHash)).toBe(false);
+
+    const flagshipItineraries = await prisma.itinerary.findMany({
+      where: {
+        slug: {
+          in: [
+            "saturday-bandra-date-night-under-5000",
+            "friends-karting-comedy-lower-parel-weekend",
+            "sunday-colaba-kayak-and-pottery-plan",
+          ],
+        },
+      },
+      select: { slug: true },
+    });
+    expect(flagshipItineraries.length).toBe(3);
 
     for (const guide of MUMBAI_GUIDES) {
       expect(guide.faqs.length).toBeGreaterThanOrEqual(1);

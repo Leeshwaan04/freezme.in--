@@ -372,19 +372,21 @@ export default function AdminConsolePage() {
 
       {/* 3. Validation & Intelligence Funnel */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[
-          { label: "Waitlist Leads", value: data?.validationMetrics.waitlistCount ?? "—" },
-          { label: "AI Itineraries", value: data?.validationMetrics.itineraryCount ?? "—" },
-          { label: "Group Plans", value: data?.validationMetrics.groupPlanCount ?? "—" },
-          {
-            label: "Confirmed GMV",
-            value: data ? formatInr(data.validationMetrics.gmvInr) : "—",
-          },
-          {
-            label: "Net Commission",
-            value: data ? formatInr(data.validationMetrics.commissionInr) : "—",
-          },
-        ].map((m) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+          {[
+            { label: "Waitlist Leads", value: data?.validationMetrics.waitlistCount ?? "—" },
+            { label: "Venue Leads (B2B)", value: data?.validationMetrics.merchantLeadCount ?? 0 },
+            { label: "AI Itineraries", value: data?.validationMetrics.itineraryCount ?? "—" },
+            { label: "Group Plans", value: data?.validationMetrics.groupPlanCount ?? "—" },
+            {
+              label: "Confirmed GMV",
+              value: data ? formatInr(data.validationMetrics.gmvInr) : "—",
+            },
+            {
+              label: "Net Commission",
+              value: data ? formatInr(data.validationMetrics.commissionInr) : "—",
+            },
+          ].map((m) => (
           <div key={m.label} className="border border-[#E5DDD0] bg-[#F3ECE1]/65 p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5A544C]">
               {m.label}
@@ -392,6 +394,7 @@ export default function AdminConsolePage() {
             <p className="font-mono-data mt-1 text-xl font-bold text-[#141312]">{m.value}</p>
           </div>
         ))}
+        </div>
       </section>
 
       {/* Conversion & Growth Funnel Telemetry */}
@@ -404,9 +407,12 @@ export default function AdminConsolePage() {
             Concierge → Hold → Paid → Open Table → Pro
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
           {[
             { key: "CONCIERGE_GENERATED", label: "Concierge Plans" },
+            { key: "WAITLIST_LEAD_CAPTURED", label: "Consumer Leads" },
+            { key: "MERCHANT_LEAD_SUBMITTED", label: "B2B Venue Leads" },
+            { key: "OTP_LOGIN_VERIFIED", label: "OTP Sign-Ins" },
             { key: "CHECKOUT_HOLD_RESERVED", label: "Holds Reserved" },
             { key: "PAYMENT_CONFIRMED", label: "Paid Bookings" },
             { key: "OPEN_TABLE_JOINED", label: "Open Table Joins" },

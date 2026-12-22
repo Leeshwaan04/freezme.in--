@@ -16,6 +16,7 @@ import { prisma } from "@/lib/db";
 import { getLiveComparedOffers } from "@/lib/partners/registry";
 import { ExperienceDetailClient } from "@/components/ExperienceDetailClient";
 import { ShareActions } from "@/components/ShareActions";
+import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
 
 export const dynamic = "force-dynamic";
 
@@ -45,9 +46,16 @@ export async function generateMetadata({
     };
   }
 
+  const lowestSlot = await prisma.liveInventorySlot.findFirst({
+    where: { experienceId: exp.id, availableUnits: { gt: 0 }, expiresAt: { gt: new Date() } },
+    orderBy: { finalPriceInr: "asc" },
+    select: { finalPriceInr: true },
+  });
+  const startingPrice = lowestSlot?.finalPriceInr ?? exp.indicativePriceInr;
+
   const canonical = `${siteUrl}/experiences/${exp.slug}`;
-  const title = `${exp.title} in ${exp.neighborhood}, Mumbai`;
-  const description = `${exp.subtitle} Compare live Mumbai suppliers & convenience fees from ₹${exp.indicativePriceInr.toLocaleString("en-IN")}. ${exp.cancellationPolicy}`;
+  const title = `${exp.title}, ${exp.neighborhood} — From ₹${startingPrice.toLocaleString("en-IN")} · ★${exp.rating.toFixed(1)} | Compare Tickets (2026)`;
+  const description = `${exp.subtitle} Compare zero-fee Direct slots & BookMyShow/District fees in ${exp.neighborhood}, Mumbai from ₹${startingPrice.toLocaleString("en-IN")}. ${exp.cancellationPolicy}`;
 
   return {
     title,
@@ -541,6 +549,12 @@ export default async function ExperienceCanonicalPage({
           </div>
         </section>
       )}
+
+      <LeadMagnetStrip
+        defaultNeighborhood={exp.neighborhood}
+        defaultMood={exp.moodTags[0] || "date-night"}
+        compactTitle={`Want ₹200 Off ${exp.title} or ${exp.neighborhood} Picks?`}
+      />
     </div>
   );
 }

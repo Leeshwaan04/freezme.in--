@@ -381,6 +381,7 @@ export interface AdminOverviewResponse {
   };
   validationMetrics: {
     waitlistCount: number;
+    merchantLeadCount?: number;
     itineraryCount: number;
     groupPlanCount: number;
     searchLogCount: number;

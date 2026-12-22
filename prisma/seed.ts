@@ -1081,6 +1081,7 @@ async function main() {
   // 7. Featured Sample Saturday Date Itinerary (₹700 + ₹1,200 + ₹2,500 = ₹4,400)
   const featuredItinerary = await prisma.itinerary.create({
     data: {
+      slug: "saturday-bandra-date-night-under-5000",
       title: "Your Saturday Date Plan in Mumbai",
       prompt: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
       city: "Mumbai",
@@ -1118,6 +1119,80 @@ async function main() {
             experienceId: createdExperiences["FRZ-MUM-103"].id,
             estimatedCostInr: 2500,
             rationale: "Sea-facing 34th-floor candlelight supper to close the evening.",
+          },
+        ],
+      },
+    },
+  });
+
+  await prisma.itinerary.create({
+    data: {
+      slug: "friends-karting-comedy-lower-parel-weekend",
+      title: "Saturday Crew Action: Lower Parel Karting & Underground Comedy",
+      prompt: "Fun Saturday evening for 4 friends in Lower Parel & Bandra under ₹7,000",
+      city: "Mumbai",
+      mood: "fun-with-friends",
+      partySize: 4,
+      budgetInr: 7000,
+      estimatedTotalInr: 6400,
+      llmProvider: "experience-graph-curated",
+      isLiveVerified: true,
+      summary:
+        "Start with high-speed 12-lap electric karting telemetry heats at Lower Parel, then wrap the night laughing at Khar's 90-minute underground stand-up showcase.",
+      stops: {
+        create: [
+          {
+            stepOrder: 1,
+            timeLabel: "6:00 PM",
+            roleLabel: "Electric racing heat",
+            experienceId: createdExperiences["FRZ-MUM-105"].id,
+            estimatedCostInr: 4000,
+            rationale: "12-lap lap-telemetry heats at Lower Parel mill compound for 4 friends.",
+          },
+          {
+            stepOrder: 2,
+            timeLabel: "8:30 PM",
+            roleLabel: "Stand-up showcase",
+            experienceId: createdExperiences["FRZ-MUM-102"].id,
+            estimatedCostInr: 2400,
+            rationale: "Compare zero-fee Direct tickets vs aggregator fees for the 8:30 PM show.",
+          },
+        ],
+      },
+    },
+  });
+
+  await prisma.itinerary.create({
+    data: {
+      slug: "sunday-colaba-kayak-and-pottery-plan",
+      title: "Slow Sunday in South Mumbai: Sunrise Sea Kayak & Wheel Pottery",
+      prompt: "Relaxing Sunday in Colaba & Kala Ghoda for 2 under ₹4,500",
+      city: "Mumbai",
+      mood: "relax-unwind",
+      partySize: 2,
+      budgetInr: 4500,
+      estimatedTotalInr: 3698,
+      llmProvider: "experience-graph-curated",
+      isLiveVerified: true,
+      summary:
+        "Launch off Apollo Bunder at dawn for Arabian Sea kayaking, grab shore Irani chai, and settle into an afternoon wheel pottery + wine session in Kala Ghoda.",
+      stops: {
+        create: [
+          {
+            stepOrder: 1,
+            timeLabel: "6:30 AM",
+            roleLabel: "Sunrise sea kayak",
+            experienceId: createdExperiences["FRZ-MUM-108"].id,
+            estimatedCostInr: 1798,
+            rationale: "Calm morning water session opposite Taj Palace waterfront.",
+          },
+          {
+            stepOrder: 2,
+            timeLabel: "4:00 PM",
+            roleLabel: "Wheel pottery & wine",
+            experienceId: createdExperiences["FRZ-MUM-109"].id,
+            estimatedCostInr: 1900,
+            rationale: "Tactile Fort art-district clay studio session for two.",
           },
         ],
       },

@@ -1,19 +1,22 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { X, Sparkles, ShieldCheck, Store, UserCheck, Loader2 } from "lucide-react";
+import { X, Sparkles, ShieldCheck, Store, UserCheck, Loader2, Mail } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
 export function AuthModal() {
   const { authModalOpen, closeAuthModal, loginWithDemo, refreshUser } = useAuth();
-  const [tab, setTab] = useState<"LOGIN" | "REGISTER">("LOGIN");
+  const [tab, setTab] = useState<"LOGIN" | "OTP" | "REGISTER">("LOGIN");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpRequested, setOtpRequested] = useState(false);
   const [phone, setPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authModalOpen) return;
@@ -44,8 +47,41 @@ export function AuthModal() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setInfoMsg(null);
     setSubmitting(true);
     try {
+      if (tab === "OTP") {
+        if (!otpRequested) {
+          const res = await fetch("/api/auth/otp/request", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email }),
+          });
+          const data = (await res.json()) as { message?: string; error?: string };
+          if (!res.ok) {
+            setError(data.error || "Could not send verification code.");
+            return;
+          }
+          setOtpRequested(true);
+          setInfoMsg(data.message || `6-digit code sent to ${email}.`);
+          return;
+        }
+
+        const res = await fetch("/api/auth/otp/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, code: otpCode, name: name.trim() || undefined }),
+        });
+        const data = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          setError(data.error || "Verification code failed.");
+          return;
+        }
+        await refreshUser();
+        closeAuthModal();
+        return;
+      }
+
       const endpoint = tab === "LOGIN" ? "/api/auth/login" : "/api/auth/register";
       const payload =
         tab === "LOGIN" ? { email, password } : { name, email, password, phone: phone || undefined };
@@ -162,16 +198,17 @@ export function AuthModal() {
             </div>
           </div>
 
-          {/* Standard Email / Password Tabs */}
+          {/* Standard Email / Password & Passwordless OTP Tabs */}
           <div>
-            <div className="flex border-b border-[#E5DDD0]">
+            <div className="flex flex-wrap border-b border-[#E5DDD0]">
               <button
                 type="button"
                 onClick={() => {
                   setTab("LOGIN");
                   setError(null);
+                  setInfoMsg(null);
                 }}
-                className={`px-4 py-2 text-xs font-semibold uppercase tracking-wider border-b-2 transition ${
+                className={`px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border-b-2 transition ${
                   tab === "LOGIN"
                     ? "border-[#D94E28] text-[#141312]"
                     : "border-transparent text-[#5A544C] hover:text-[#141312]"
@@ -182,10 +219,27 @@ export function AuthModal() {
               <button
                 type="button"
                 onClick={() => {
+                  setTab("OTP");
+                  setError(null);
+                  setInfoMsg(null);
+                }}
+                className={`px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border-b-2 transition inline-flex items-center gap-1 ${
+                  tab === "OTP"
+                    ? "border-[#D94E28] text-[#141312]"
+                    : "border-transparent text-[#5A544C] hover:text-[#141312]"
+                }`}
+              >
+                <Mail className="h-3 w-3 text-[#1B6B4A]" />
+                Email Code
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setTab("REGISTER");
                   setError(null);
+                  setInfoMsg(null);
                 }}
-                className={`px-4 py-2 text-xs font-semibold uppercase tracking-wider border-b-2 transition ${
+                className={`px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border-b-2 transition ${
                   tab === "REGISTER"
                     ? "border-[#D94E28] text-[#141312]"
                     : "border-transparent text-[#5A544C] hover:text-[#141312]"
@@ -196,12 +250,14 @@ export function AuthModal() {
             </div>
 
             <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3.5">
-              {tab === "REGISTER" && (
+              {(tab === "REGISTER" || (tab === "OTP" && otpRequested)) && (
                 <div>
-                  <label className="block text-xs font-medium text-[#5A544C] mb-1">Full Name</label>
+                  <label className="block text-xs font-medium text-[#5A544C] mb-1">
+                    {tab === "OTP" ? "Your Name (Optional for new accounts)" : "Full Name"}
+                  </label>
                   <input
                     type="text"
-                    required
+                    required={tab === "REGISTER"}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Kabir Sharma"
@@ -216,24 +272,53 @@ export function AuthModal() {
                   type="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="aarav@freezme.in"
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (otpRequested) setOtpRequested(false);
+                  }}
+                  placeholder="you@domain.com"
                   className="w-full border border-[#E5DDD0] bg-white px-3.5 py-2.5 text-sm text-[#141312] placeholder:text-[#5A544C]/60"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-[#5A544C] mb-1">Password</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full border border-[#E5DDD0] bg-white px-3.5 py-2.5 text-sm text-[#141312] placeholder:text-[#5A544C]/60"
-                />
-              </div>
+              {tab === "OTP" ? (
+                otpRequested ? (
+                  <div>
+                    <label className="block text-xs font-medium text-[#5A544C] mb-1">
+                      6-Digit Email Verification Code
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="123456"
+                      className="font-mono-data tracking-[0.22em] w-full border border-[#E5DDD0] bg-white px-3.5 py-2.5 text-sm text-[#141312]"
+                    />
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#5A544C]">
+                    We&apos;ll email a 1-tap 6-digit login code—zero password needed (new users get +500
+                    Passport pts automatically).
+                  </p>
+                )
+              ) : (
+                <div>
+                  <label className="block text-xs font-medium text-[#5A544C] mb-1">Password</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full border border-[#E5DDD0] bg-white px-3.5 py-2.5 text-sm text-[#141312] placeholder:text-[#5A544C]/60"
+                  />
+                </div>
+              )}
 
               {tab === "REGISTER" && (
                 <div>
@@ -247,6 +332,12 @@ export function AuthModal() {
                     placeholder="+91 98200 00000"
                     className="w-full border border-[#E5DDD0] bg-white px-3.5 py-2.5 text-sm text-[#141312] placeholder:text-[#5A544C]/60"
                   />
+                </div>
+              )}
+
+              {infoMsg && (
+                <div className="border border-[#236B4E]/30 bg-[#E6F4EE] px-3.5 py-2.5 text-xs font-medium text-[#236B4E]">
+                  {infoMsg}
                 </div>
               )}
 
@@ -266,7 +357,13 @@ export function AuthModal() {
                 ) : (
                   <Sparkles className="h-4 w-4" />
                 )}
-                {tab === "LOGIN" ? "Sign In to Freezme" : "Create Freezme Passport"}
+                {tab === "OTP"
+                  ? otpRequested
+                    ? "Verify Code & Sign In"
+                    : "Send 6-Digit Email Code"
+                  : tab === "LOGIN"
+                    ? "Sign In to Freezme"
+                    : "Create Freezme Passport"}
               </button>
             </form>
           </div>
