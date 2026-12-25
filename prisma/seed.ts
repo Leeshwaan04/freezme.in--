@@ -1,27 +1,29 @@
-import crypto from "crypto";
 import {
   AdapterType,
   BookingMethod,
   ExperienceCategory,
   GraphRelationType,
-  LedgerEntryType,
   PartnerStatus,
-  PlanStatus,
   PriceTier,
   SupplyStage,
-  UserRole,
-  VoteSentiment,
 } from "@prisma/client";
 import { prisma } from "../src/lib/db";
 
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${derived}`;
+function assertSafeToSeed() {
+  // This seed WIPES every table. It exists for local development and automated tests only.
+  const url = process.env.DATABASE_URL ?? "";
+  const isLocal = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url);
+  if (!isLocal && process.env.FREEZME_ALLOW_DESTRUCTIVE_SEED !== "i-understand-this-wipes-the-database") {
+    throw new Error("Refusing to seed: DATABASE_URL is not a local database. Seeding wipes all data.");
+  }
+  if (process.env.VERCEL_ENV === "production") {
+    throw new Error("Refusing to seed inside a production deployment.");
+  }
 }
 
 async function main() {
-  console.log("Seeding Freezme Experience OS database...");
+  assertSafeToSeed();
+  console.log("Seeding Freezme catalog (no demo users, no demo bookings, no fabricated social proof)...");
 
   // Clear existing data in dependency order for idempotent re-seeding
   await prisma.groupPlanParticipant.deleteMany();
@@ -57,148 +59,27 @@ async function main() {
       supportsAvailability: true,
       supportsPricing: true,
       supportsCreateBooking: true,
-      supportsCancelBooking: true,
+      supportsCancelBooking: false,
       commissionBps: 1400,
       avgLatencyMs: 42,
       config: { region: "Mumbai", settlementCycle: "T+2" },
     },
   });
 
-  const districtPartner = await prisma.partnerIntegration.create({
-    data: {
-      code: "district-mock",
-      name: "District by Zomato (Partner Feed Sandbox)",
-      adapterType: AdapterType.AUTHORIZED_API,
-      supplyStage: SupplyStage.STAGE_3_ENTERPRISE,
-      status: PartnerStatus.ACTIVE,
-      supportsSearch: true,
-      supportsAvailability: true,
-      supportsPricing: true,
-      supportsCreateBooking: true,
-      supportsCancelBooking: true,
-      commissionBps: 900,
-      avgLatencyMs: 95,
-      config: { sandbox: true, version: "v2" },
-    },
-  });
-
-  const bmsPartner = await prisma.partnerIntegration.create({
-    data: {
-      code: "bms-mock",
-      name: "BookMyShow (Authorised Partner Sandbox)",
-      adapterType: AdapterType.AUTHORIZED_API,
-      supplyStage: SupplyStage.STAGE_3_ENTERPRISE,
-      status: PartnerStatus.ACTIVE,
-      supportsSearch: true,
-      supportsAvailability: true,
-      supportsPricing: true,
-      supportsCreateBooking: true,
-      supportsCancelBooking: true,
-      commissionBps: 750,
-      avgLatencyMs: 118,
-      config: { sandbox: true, seatMapSupported: true },
-    },
-  });
-
-  const affiliatePartner = await prisma.partnerIntegration.create({
-    data: {
-      code: "affiliate-feed",
-      name: "Stage-2 Affiliate & Curated Feed",
-      adapterType: AdapterType.AFFILIATE,
-      supplyStage: SupplyStage.STAGE_2_AFFILIATE,
-      status: PartnerStatus.ACTIVE,
-      supportsSearch: true,
-      supportsAvailability: true,
-      supportsPricing: true,
-      supportsCreateBooking: false,
-      supportsCancelBooking: false,
-      commissionBps: 600,
-      avgLatencyMs: 162,
-      config: { utmSource: "freezme_mumbai" },
-    },
-  });
-
-  // 2. Demo Users + Customer Intelligence Profile + Passport Ledger
-  const consumer = await prisma.user.create({
-    data: {
-      email: "aarav@freezme.in",
-      name: "Aarav Mehta",
-      passwordHash: hashPassword("freezme123"),
-      role: UserRole.CONSUMER,
-      phone: "+91 98201 44120",
-      preferenceProfile: {
-        create: {
-          preferredMoods: ["date-night", "fun-with-friends"],
-          preferredCategories: ["EVENTS", "DINING", "ACTIVITIES"],
-          preferredNeighborhoods: ["Bandra West", "Lower Parel", "Kala Ghoda"],
-          minBudgetInr: 1000,
-          maxBudgetInr: 3500,
-          preferredRadiusKm: 10,
-          typicalGroupSize: 2,
-          tasteSignals: {
-            liveMusicAffinity: 0.88,
-            rooftopDiningAffinity: 0.92,
-            weekendEveningPeak: "Sat 19:00-22:30",
-          },
-        },
-      },
-      passportEntries: {
-        create: [
-          {
-            pointsDelta: 500,
-            type: LedgerEntryType.BONUS,
-            category: "ONBOARDING",
-            description: "Welcome bonus — Freezme Passport Mumbai Founder Cohort",
-          },
-          {
-            pointsDelta: 240,
-            type: LedgerEntryType.EARN,
-            category: "DINING",
-            description: "5% reward on Bandra Sunset Table",
-          },
-          {
-            pointsDelta: 150,
-            type: LedgerEntryType.EARN,
-            category: "EVENTS",
-            description: "5% reward on Habitat Late Night Stand-up",
-          },
-        ],
-      },
-    },
-  });
-
-  await prisma.user.create({
-    data: {
-      email: "partner@bayside.in",
-      name: "Rhea Kapoor (Merchant Partner)",
-      passwordHash: hashPassword("freezme123"),
-      role: UserRole.PARTNER,
-      partnerId: directPartner.id,
-    },
-  });
-
-  await prisma.user.create({
-    data: {
-      email: "admin@freezme.in",
-      name: "Freezme Ops Admin",
-      passwordHash: hashPassword("freezme123"),
-      role: UserRole.ADMIN,
-    },
-  });
-
   // 3. Coupons
-  const nextMonth = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000);
+  // Long-lived: the site advertises these codes. Check prod with scripts/check-coupons.ts.
+  const couponExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
   await prisma.coupon.createMany({
     data: [
       {
         code: "FREEZME200",
-        title: "₹200 off your first Experience OS plan",
+        title: "₹200 off your first Mumbai plan",
         discountType: "FLAT",
         discountValue: 200,
         maxDiscountInr: 200,
         minSpendInr: 999,
         isActive: true,
-        expiresAt: nextMonth,
+        expiresAt: couponExpiry,
       },
       {
         code: "MUMBAI15",
@@ -208,7 +89,7 @@ async function main() {
         maxDiscountInr: 500,
         minSpendInr: 1500,
         isActive: true,
-        expiresAt: nextMonth,
+        expiresAt: couponExpiry,
       },
     ],
   });
@@ -237,10 +118,10 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 6,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Free cancellation up to 4 hours before your tasting slot.",
-      refundableUntilHours: 4,
-      rating: 4.8,
-      reviewCount: 412,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: true,
       primaryPartnerId: directPartner.id,
       externalSupplierRef: "SUBKO-PALI-01",
@@ -267,12 +148,12 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 8,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "100% Freezme Passport credit refund up to 12 hours prior.",
-      refundableUntilHours: 12,
-      rating: 4.9,
-      reviewCount: 928,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: true,
-      primaryPartnerId: bmsPartner.id,
+      primaryPartnerId: directPartner.id,
       externalSupplierRef: "HAB-SAT-1900",
     },
     {
@@ -297,12 +178,12 @@ async function main() {
       minGroupSize: 2,
       maxGroupSize: 6,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Full refund up to 6 hours before reservation time.",
-      refundableUntilHours: 6,
-      rating: 4.8,
-      reviewCount: 640,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: true,
-      primaryPartnerId: districtPartner.id,
+      primaryPartnerId: directPartner.id,
       externalSupplierRef: "AER-ROOF-2100",
     },
     {
@@ -327,10 +208,10 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 6,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Free reschedule or cancellation up to 6 hours prior.",
-      refundableUntilHours: 6,
-      rating: 4.7,
-      reviewCount: 285,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: true,
       primaryPartnerId: directPartner.id,
       externalSupplierRef: "VINYL-JUHU-20",
@@ -357,10 +238,10 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 12,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Free cancellation up to 24 hours before race heat.",
-      refundableUntilHours: 24,
-      rating: 4.7,
-      reviewCount: 519,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: true,
       primaryPartnerId: directPartner.id,
       externalSupplierRef: "KART-MILLS-04",
@@ -387,10 +268,10 @@ async function main() {
       minGroupSize: 2,
       maxGroupSize: 8,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Reschedule free up to 8 hours before session.",
-      refundableUntilHours: 8,
-      rating: 4.8,
-      reviewCount: 731,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: false,
       primaryPartnerId: directPartner.id,
       externalSupplierRef: "ESC-COLABA-09",
@@ -417,12 +298,12 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 10,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Instant Freezme wallet refund up to 3 hours before showtime.",
-      refundableUntilHours: 3,
-      rating: 4.7,
-      reviewCount: 1420,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: true,
-      primaryPartnerId: bmsPartner.id,
+      primaryPartnerId: directPartner.id,
       externalSupplierRef: "MAISON-IMAX-730",
     },
     {
@@ -447,10 +328,10 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 10,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Weather-protected full refund anytime up to 12 hours prior.",
-      refundableUntilHours: 12,
-      rating: 4.9,
-      reviewCount: 389,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: true,
       primaryPartnerId: directPartner.id,
       externalSupplierRef: "KAYAK-MUM-0630",
@@ -477,10 +358,10 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 8,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Free cancellation up to 12 hours before session.",
-      refundableUntilHours: 12,
-      rating: 4.8,
-      reviewCount: 274,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: false,
       primaryPartnerId: directPartner.id,
       externalSupplierRef: "KG-POTTERY-16",
@@ -507,12 +388,12 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 4,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Free cancellation up to 6 hours before therapy slot.",
-      refundableUntilHours: 6,
-      rating: 4.9,
-      reviewCount: 196,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: true,
-      primaryPartnerId: affiliatePartner.id,
+      primaryPartnerId: directPartner.id,
       externalSupplierRef: "JUHU-SPA-44",
     },
     {
@@ -537,10 +418,10 @@ async function main() {
       minGroupSize: 2,
       maxGroupSize: 6,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Free reschedule up to 6 hours before court time.",
-      refundableUntilHours: 6,
-      rating: 4.8,
-      reviewCount: 318,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: false,
       primaryPartnerId: directPartner.id,
       externalSupplierRef: "PADEL-CARTER-02",
@@ -567,12 +448,12 @@ async function main() {
       minGroupSize: 2,
       maxGroupSize: 10,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Free cancellation up to 4 hours prior.",
-      refundableUntilHours: 4,
-      rating: 4.6,
-      reviewCount: 504,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: false,
-      primaryPartnerId: districtPartner.id,
+      primaryPartnerId: directPartner.id,
       externalSupplierRef: "BOWL-POWAI-11",
     },
     {
@@ -597,12 +478,12 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 4,
       bookingMethod: BookingMethod.PARTNER_REDIRECT,
-      cancellationPolicy: "Free cancellation up to 48 hours before check-in.",
-      refundableUntilHours: 48,
-      rating: 4.8,
-      reviewCount: 162,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: false,
-      primaryPartnerId: affiliatePartner.id,
+      primaryPartnerId: directPartner.id,
       externalSupplierRef: "STAY-COLABA-22",
     },
     {
@@ -627,12 +508,12 @@ async function main() {
       minGroupSize: 1,
       maxGroupSize: 10,
       bookingMethod: BookingMethod.UNIFIED_CHECKOUT,
-      cancellationPolicy: "Transferable ticket or wallet refund up to 24 hours prior.",
-      refundableUntilHours: 24,
-      rating: 4.8,
-      reviewCount: 688,
+      cancellationPolicy: "All sales are final.",
+      refundableUntilHours: 0,
+      rating: 0,
+      reviewCount: 0,
       isFeatured: true,
-      primaryPartnerId: districtPartner.id,
+      primaryPartnerId: directPartner.id,
       externalSupplierRef: "WH-CONCERT-SAT",
     },
   ];
@@ -690,7 +571,7 @@ async function main() {
     ],
   });
 
-  // 6. Tier 2: Live Inventory Slots across MULTIPLE suppliers (enables Supplier Comparison!)
+  // 6. Tier 2: Direct-merchant inventory fixtures (local dev / e2e only; production uses partner-entered inventory)
   const inTwoHours = new Date(Date.now() + 2 * 60 * 60 * 1000);
   const inFourHours = new Date(Date.now() + 4 * 60 * 60 * 1000);
   const tomorrowEvening = new Date(Date.now() + 26 * 60 * 60 * 1000);
@@ -736,61 +617,7 @@ async function main() {
         bookingChannel: "DIRECT_MERCHANT",
         expiresAt: validUntil,
       },
-      {
-        experienceId: createdExperiences["FRZ-MUM-102"].id,
-        partnerId: bmsPartner.id,
-        supplierDisplayName: "BookMyShow",
-        supplierProductRef: "BMS-HAB-1900",
-        slotLabel: "Sat • 7:00 PM Prime Showcase",
-        startsAt: inFourHours,
-        endsAt: new Date(inFourHours.getTime() + 90 * 60 * 1000),
-        basePriceInr: 599,
-        convenienceFeeInr: 72,
-        offerLabel: "Exact Seat Selection",
-        discountInr: 0,
-        finalPriceInr: 671,
-        availableUnits: 22,
-        seatSummary: "Interactive Seat Map: Rows A–F",
-        bookingChannel: "UNIFIED_API",
-        expiresAt: validUntil,
-      },
-      {
-        experienceId: createdExperiences["FRZ-MUM-102"].id,
-        partnerId: districtPartner.id,
-        supplierDisplayName: "District",
-        supplierProductRef: "DST-HAB-1900",
-        slotLabel: "Sat • 7:00 PM Prime Showcase",
-        startsAt: inFourHours,
-        endsAt: new Date(inFourHours.getTime() + 90 * 60 * 1000),
-        basePriceInr: 620,
-        convenienceFeeInr: 45,
-        offerLabel: "₹50 HSBC / UPI Instant Off",
-        discountInr: 50,
-        finalPriceInr: 615,
-        availableUnits: 16,
-        seatSummary: "Front Gallery Pass + 1 Craft Beverage",
-        bookingChannel: "UNIFIED_API",
-        expiresAt: validUntil,
-      },
       // FRZ-MUM-103 Rooftop Supper (District + Direct)
-      {
-        experienceId: createdExperiences["FRZ-MUM-103"].id,
-        partnerId: districtPartner.id,
-        supplierDisplayName: "District Dining",
-        supplierProductRef: "DST-AER-2100",
-        slotLabel: "Sat • 9:00 PM Sea-Deck Table",
-        startsAt: tomorrowEvening,
-        endsAt: new Date(tomorrowEvening.getTime() + 120 * 60 * 1000),
-        basePriceInr: 1350,
-        convenienceFeeInr: 0,
-        offerLabel: "₹100 Cover Credit Included",
-        discountInr: 100,
-        finalPriceInr: 1250,
-        availableUnits: 8,
-        seatSummary: "Arabian Sea Edge Deck",
-        bookingChannel: "UNIFIED_API",
-        expiresAt: validUntil,
-      },
       {
         experienceId: createdExperiences["FRZ-MUM-103"].id,
         partnerId: directPartner.id,
@@ -810,61 +637,6 @@ async function main() {
         expiresAt: validUntil,
       },
       // FRZ-MUM-107 Luxury Cinema — COMPARE 3 SUPPLIERS!
-      {
-        experienceId: createdExperiences["FRZ-MUM-107"].id,
-        partnerId: bmsPartner.id,
-        supplierDisplayName: "BookMyShow",
-        supplierProductRef: "BMS-IMAX-1930",
-        slotLabel: "Tonight • 7:30 PM IMAX Atmos",
-        startsAt: inFourHours,
-        endsAt: new Date(inFourHours.getTime() + 160 * 60 * 1000),
-        basePriceInr: 680,
-        convenienceFeeInr: 85,
-        offerLabel: "Buy 1 Get ₹150 Off on Visa Signature",
-        discountInr: 75,
-        finalPriceInr: 690,
-        availableUnits: 18,
-        seatSummary: "Recliner Rows G & H (18 seats open)",
-        bookingChannel: "UNIFIED_API",
-        expiresAt: validUntil,
-      },
-      {
-        experienceId: createdExperiences["FRZ-MUM-107"].id,
-        partnerId: districtPartner.id,
-        supplierDisplayName: "District",
-        supplierProductRef: "DST-IMAX-1930",
-        slotLabel: "Tonight • 7:30 PM IMAX Atmos",
-        startsAt: inFourHours,
-        endsAt: new Date(inFourHours.getTime() + 160 * 60 * 1000),
-        basePriceInr: 680,
-        convenienceFeeInr: 40,
-        offerLabel: "Lower Convenience Fee",
-        discountInr: 0,
-        finalPriceInr: 720,
-        availableUnits: 14,
-        seatSummary: "Center Balcony Pods",
-        bookingChannel: "UNIFIED_API",
-        expiresAt: validUntil,
-      },
-      {
-        experienceId: createdExperiences["FRZ-MUM-107"].id,
-        partnerId: affiliatePartner.id,
-        supplierDisplayName: "Cinema Box Office Affiliate",
-        supplierProductRef: "AFF-IMAX-2215",
-        slotLabel: "Tonight • 10:15 PM Late Show",
-        startsAt: tomorrowEvening,
-        endsAt: new Date(tomorrowEvening.getTime() + 160 * 60 * 1000),
-        basePriceInr: 620,
-        convenienceFeeInr: 60,
-        offerLabel: "Late Night Saver",
-        discountInr: 40,
-        finalPriceInr: 640,
-        availableUnits: 24,
-        seatSummary: "Standard Recliner",
-        bookingChannel: "AFFILIATE_LINK",
-        affiliateUrl: "https://example.com/partner-checkout?ref=freezme-mum-107",
-        expiresAt: validUntil,
-      },
       // FRZ-MUM-104 Vinyl Jazz
       {
         experienceId: createdExperiences["FRZ-MUM-104"].id,
@@ -961,25 +733,6 @@ async function main() {
         expiresAt: validUntil,
       },
       // FRZ-MUM-110 Spa
-      {
-        experienceId: createdExperiences["FRZ-MUM-110"].id,
-        partnerId: affiliatePartner.id,
-        supplierDisplayName: "Juhu Sanctuary Partner",
-        supplierProductRef: "SPA-1500",
-        slotLabel: "Sun • 3:00 PM Recovery Suite",
-        startsAt: tomorrowEvening,
-        endsAt: new Date(tomorrowEvening.getTime() + 90 * 60 * 1000),
-        basePriceInr: 1800,
-        convenienceFeeInr: 0,
-        offerLabel: "₹150 Freezme Early Slot Off",
-        discountInr: 150,
-        finalPriceInr: 1650,
-        availableUnits: 4,
-        seatSummary: "Private Couples or Solo Suite",
-        bookingChannel: "AFFILIATE_LINK",
-        affiliateUrl: "https://example.com/partner-checkout?ref=freezme-mum-110",
-        expiresAt: validUntil,
-      },
       // FRZ-MUM-111 Padel
       {
         experienceId: createdExperiences["FRZ-MUM-111"].id,
@@ -1000,86 +753,13 @@ async function main() {
         expiresAt: validUntil,
       },
       // FRZ-MUM-112 Bowling
-      {
-        experienceId: createdExperiences["FRZ-MUM-112"].id,
-        partnerId: districtPartner.id,
-        supplierDisplayName: "District Arcade Pass",
-        supplierProductRef: "DST-BOWL-20",
-        slotLabel: "Sat • 8:00 PM Lane + Pizza",
-        startsAt: tomorrowEvening,
-        endsAt: new Date(tomorrowEvening.getTime() + 100 * 60 * 1000),
-        basePriceInr: 720,
-        convenienceFeeInr: 30,
-        offerLabel: "10% Group Bundle",
-        discountInr: 30,
-        finalPriceInr: 720,
-        availableUnits: 12,
-        seatSummary: "VIP Lanes 4 & 5",
-        bookingChannel: "UNIFIED_API",
-        expiresAt: validUntil,
-      },
       // FRZ-MUM-113 Stay
-      {
-        experienceId: createdExperiences["FRZ-MUM-113"].id,
-        partnerId: affiliatePartner.id,
-        supplierDisplayName: "Boutique Stay Partner",
-        supplierProductRef: "AFF-STAY-WKND",
-        slotLabel: "Sat–Sun • Heritage Veranda Suite",
-        startsAt: tomorrowEvening,
-        endsAt: new Date(tomorrowEvening.getTime() + 24 * 60 * 60 * 1000),
-        basePriceInr: 3100,
-        convenienceFeeInr: 0,
-        offerLabel: "Breakfast + Late Checkout",
-        discountInr: 200,
-        finalPriceInr: 2900,
-        availableUnits: 3,
-        seatSummary: "Heritage Courtyard Room",
-        bookingChannel: "AFFILIATE_LINK",
-        affiliateUrl: "https://example.com/partner-checkout?ref=freezme-mum-113",
-        expiresAt: validUntil,
-      },
       // FRZ-MUM-114 Concert
-      {
-        experienceId: createdExperiences["FRZ-MUM-114"].id,
-        partnerId: districtPartner.id,
-        supplierDisplayName: "District Live",
-        supplierProductRef: "DST-WH-2100",
-        slotLabel: "Sat • 9:00 PM Warehouse Doors",
-        startsAt: tomorrowEvening,
-        endsAt: new Date(tomorrowEvening.getTime() + 180 * 60 * 1000),
-        basePriceInr: 999,
-        convenienceFeeInr: 59,
-        offerLabel: "Early Entry Cover",
-        discountInr: 59,
-        finalPriceInr: 999,
-        availableUnits: 40,
-        seatSummary: "General Floor + Courtyard Access",
-        bookingChannel: "UNIFIED_API",
-        expiresAt: validUntil,
-      },
-      {
-        experienceId: createdExperiences["FRZ-MUM-114"].id,
-        partnerId: bmsPartner.id,
-        supplierDisplayName: "BookMyShow",
-        supplierProductRef: "BMS-WH-2100",
-        slotLabel: "Sat • 9:00 PM Warehouse Doors",
-        startsAt: tomorrowEvening,
-        endsAt: new Date(tomorrowEvening.getTime() + 180 * 60 * 1000),
-        basePriceInr: 999,
-        convenienceFeeInr: 99,
-        offerLabel: "Standard Live Pass",
-        discountInr: 0,
-        finalPriceInr: 1098,
-        availableUnits: 35,
-        seatSummary: "General Standing Floor",
-        bookingChannel: "UNIFIED_API",
-        expiresAt: validUntil,
-      },
     ],
   });
 
   // 7. Featured Sample Saturday Date Itinerary (₹700 + ₹1,200 + ₹2,500 = ₹4,400)
-  const featuredItinerary = await prisma.itinerary.create({
+  await prisma.itinerary.create({
     data: {
       slug: "saturday-bandra-date-night-under-5000",
       title: "Your Saturday Date Plan in Mumbai",
@@ -1090,10 +770,9 @@ async function main() {
       budgetInr: 5000,
       estimatedTotalInr: 4400,
       llmProvider: "experience-graph-curated",
-      isLiveVerified: true,
+      isLiveVerified: false,
       summary:
         "Starts slow over Bandra single-estate coffee, peaks with prime underground comedy in Khar, and lands on a candlelit Worli rooftop overlooking the Arabian Sea — ₹600 under budget.",
-      userId: consumer.id,
       stops: {
         create: [
           {
@@ -1136,7 +815,7 @@ async function main() {
       budgetInr: 7000,
       estimatedTotalInr: 6400,
       llmProvider: "experience-graph-curated",
-      isLiveVerified: true,
+      isLiveVerified: false,
       summary:
         "Start with high-speed 12-lap electric karting telemetry heats at Lower Parel, then wrap the night laughing at Khar's 90-minute underground stand-up showcase.",
       stops: {
@@ -1173,7 +852,7 @@ async function main() {
       budgetInr: 4500,
       estimatedTotalInr: 3698,
       llmProvider: "experience-graph-curated",
-      isLiveVerified: true,
+      isLiveVerified: false,
       summary:
         "Launch off Apollo Bunder at dawn for Arabian Sea kayaking, grab shore Irani chai, and settle into an afternoon wheel pottery + wine session in Kala Ghoda.",
       stops: {
@@ -1196,238 +875,6 @@ async function main() {
           },
         ],
       },
-    },
-  });
-
-  // 8. Pre-seeded Social Group Plan + Open Social Tables (Anti-Loneliness Meetups)
-  await prisma.groupPlan.create({
-    data: {
-      slug: "bandra-saturday-crew",
-      title: "Saturday Night Squad Plan — Bandra & Parel",
-      city: "Mumbai",
-      neighborhood: "Bandra West",
-      targetDateLabel: "This Saturday • 6:30 PM onwards",
-      budgetPerPersonInr: 1800,
-      partySize: 5,
-      isOpenMeetup: false,
-      creatorUserId: consumer.id,
-      creatorName: "Aarav Mehta",
-      itineraryId: featuredItinerary.id,
-      status: PlanStatus.VOTING,
-      items: {
-        create: [
-          {
-            experienceId: createdExperiences["FRZ-MUM-105"].id,
-            timeSlotLabel: "6:00 PM • Warmup Heats",
-            notes: "Electric karts with lap telemetry — winner doesn't pay for pizza!",
-            addedBy: "Aarav",
-            votes: {
-              create: [
-                { voterName: "Aarav", voterKey: "aarav", sentiment: VoteSentiment.LOVE, comment: "Must do!" },
-                { voterName: "Nisha", voterKey: "nisha", sentiment: VoteSentiment.UP, comment: "In for 12 laps" },
-                { voterName: "Kabir", voterKey: "kabir", sentiment: VoteSentiment.LOVE, comment: "Let's race!" },
-              ],
-            },
-          },
-          {
-            experienceId: createdExperiences["FRZ-MUM-102"].id,
-            timeSlotLabel: "7:00 PM • Comedy Room",
-            notes: "Compare direct vs BMS convenience fees before locking",
-            addedBy: "Nisha",
-            votes: {
-              create: [
-                { voterName: "Nisha", voterKey: "nisha", sentiment: VoteSentiment.LOVE, comment: "Best lineup this month" },
-                { voterName: "Rohan", voterKey: "rohan", sentiment: VoteSentiment.UP },
-              ],
-            },
-          },
-          {
-            experienceId: createdExperiences["FRZ-MUM-114"].id,
-            timeSlotLabel: "9:00 PM • Live Indie Warehouse",
-            notes: "After-hours music + street food courtyard",
-            addedBy: "Kabir",
-            votes: {
-              create: [
-                { voterName: "Kabir", voterKey: "kabir", sentiment: VoteSentiment.LOVE },
-                { voterName: "Aarav", voterKey: "aarav", sentiment: VoteSentiment.UP },
-              ],
-            },
-          },
-        ],
-      },
-      participants: {
-        create: [
-          { guestName: "Aarav", guestKey: "aarav", introNote: "Hosting the Saturday crew", seatsReserved: 1 },
-          { guestName: "Nisha", guestKey: "nisha", introNote: "Team comedy + warehouse", seatsReserved: 1 },
-          { guestName: "Kabir", guestKey: "kabir", introNote: "Karting first!", seatsReserved: 1 },
-        ],
-      },
-    },
-  });
-
-  // 3 Open Social Tables (Solo-friendly Mumbai meetups)
-  await prisma.groupPlan.create({
-    data: {
-      slug: "solo-coffee-bandra",
-      title: "Bandra Craft Coffee & Conversations Table",
-      city: "Mumbai",
-      neighborhood: "Bandra West",
-      targetDateLabel: "Saturday • 5:00 PM",
-      budgetPerPersonInr: 450,
-      partySize: 6,
-      isOpenMeetup: true,
-      meetupVibe: "Solo-Friendly · New in Mumbai & Creators",
-      meetingPointNote: "Subko Courtyard main coffee bar table near Pali Mala gate, Bandra West",
-      creatorUserId: consumer.id,
-      creatorName: "Aarav Mehta",
-      status: PlanStatus.VOTING,
-      items: {
-        create: [
-          {
-            experienceId: createdExperiences["FRZ-MUM-101"].id,
-            timeSlotLabel: "5:00 PM • Courtyard Tasting",
-            notes: "Zero awkward small talk — barista guided tasting + board games after.",
-            addedBy: "Aarav",
-            votes: {
-              create: [
-                { voterName: "Aarav", voterKey: "aarav", sentiment: VoteSentiment.LOVE, comment: "Come solo!" },
-                { voterName: "Tanya", voterKey: "tanya", sentiment: VoteSentiment.LOVE, comment: "Just moved to Bandra!" },
-              ],
-            },
-          },
-        ],
-      },
-      participants: {
-        create: [
-          { guestName: "Aarav Mehta", guestKey: "aarav-mehta", introNote: "Product builder, loves pour-overs & indie gigs", seatsReserved: 1 },
-          { guestName: "Tanya Rao", guestKey: "tanya-rao", introNote: "Moved from Pune last month, looking to meet folks", seatsReserved: 1 },
-          { guestName: "Devansh", guestKey: "devansh", introNote: "Bringing Catan & UNO cards", seatsReserved: 1 },
-        ],
-      },
-    },
-  });
-
-  await prisma.groupPlan.create({
-    data: {
-      slug: "solo-karting-parel",
-      title: "Lower Parel Electric Karting & Comedy Night",
-      city: "Mumbai",
-      neighborhood: "Lower Parel",
-      targetDateLabel: "Saturday • 6:00 PM",
-      budgetPerPersonInr: 1500,
-      partySize: 8,
-      isOpenMeetup: true,
-      meetupVibe: "Solo-Friendly · Adrenaline & Stand-Up Crew",
-      meetingPointNote: "Ajmera IndiKarting paddock check-in desk, Lower Parel Mill Compound",
-      creatorName: "Nisha Verma",
-      status: PlanStatus.VOTING,
-      items: {
-        create: [
-          {
-            experienceId: createdExperiences["FRZ-MUM-105"].id,
-            timeSlotLabel: "6:00 PM • 12-Lap Telemetry Heat",
-            notes: "Easy icebreaker — race first, laugh at Habitat comedy right after.",
-            addedBy: "Nisha",
-            votes: {
-              create: [
-                { voterName: "Nisha", voterKey: "nisha", sentiment: VoteSentiment.LOVE },
-                { voterName: "Siddharth", voterKey: "siddharth", sentiment: VoteSentiment.UP },
-              ],
-            },
-          },
-          {
-            experienceId: createdExperiences["FRZ-MUM-102"].id,
-            timeSlotLabel: "7:30 PM • Comedy Showcase",
-            notes: "Post-race cool-down laughs",
-            addedBy: "Nisha",
-          },
-        ],
-      },
-      participants: {
-        create: [
-          { guestName: "Nisha Verma", guestKey: "nisha-verma", introNote: "Designer in Lower Parel — first time karting!", seatsReserved: 1 },
-          { guestName: "Siddharth", guestKey: "siddharth", introNote: "Chasing fastest lap", seatsReserved: 1 },
-          { guestName: "Meera", guestKey: "meera", introNote: "Here for the comedy + meeting new people", seatsReserved: 1 },
-          { guestName: "Rohan", guestKey: "rohan", introNote: "In for both stops!", seatsReserved: 1 },
-        ],
-      },
-    },
-  });
-
-  await prisma.groupPlan.create({
-    data: {
-      slug: "solo-kayak-colaba",
-      title: "Sunday Sunrise Sea Kayak & Irani Chai Crew",
-      city: "Mumbai",
-      neighborhood: "Colaba",
-      targetDateLabel: "Sunday • 6:30 AM",
-      budgetPerPersonInr: 1000,
-      partySize: 6,
-      isOpenMeetup: true,
-      meetupVibe: "Solo-Friendly · Morning Outdoors & Chai",
-      meetingPointNote: "Jetty No. 4 check-in booth opposite Taj Palace Waterfront, Colaba",
-      creatorName: "Kabir Sen",
-      status: PlanStatus.VOTING,
-      items: {
-        create: [
-          {
-            experienceId: createdExperiences["FRZ-MUM-108"].id,
-            timeSlotLabel: "6:30 AM • Arabian Sea Launch",
-            notes: "Beginners welcome; hot Irani chai on shore after paddling.",
-            addedBy: "Kabir",
-            votes: {
-              create: [
-                { voterName: "Kabir", voterKey: "kabir", sentiment: VoteSentiment.LOVE },
-              ],
-            },
-          },
-        ],
-      },
-      participants: {
-        create: [
-          { guestName: "Kabir Sen", guestKey: "kabir-sen", introNote: "Early riser, always looking for weekend outdoor crews", seatsReserved: 1 },
-          { guestName: "Ananya", guestKey: "ananya", introNote: "First kayak session in Mumbai!", seatsReserved: 1 },
-        ],
-      },
-    },
-  });
-
-  // 9. Initial SearchLog & EarlyAccessLead metrics for Admin analytics
-  await prisma.searchLog.createMany({
-    data: [
-      {
-        queryText: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
-        moodFilter: "date-night",
-        maxBudgetInr: 5000,
-        radiusKm: 15,
-        resultCount: 3,
-        source: "AI_CONCIERGE",
-      },
-      {
-        queryText: "Find something exciting in Mumbai under ₹2,000 this Saturday",
-        moodFilter: "adventure",
-        maxBudgetInr: 2000,
-        radiusKm: 12,
-        resultCount: 5,
-        source: "SEARCH_BAR",
-      },
-      {
-        queryText: "Comedy show near Bandra West",
-        moodFilter: "fun-with-friends",
-        maxBudgetInr: 1500,
-        radiusKm: 8,
-        resultCount: 2,
-        source: "SEARCH_BAR",
-      },
-    ],
-  });
-
-  await prisma.earlyAccessLead.create({
-    data: {
-      email: "mira.shah@example.com",
-      name: "Mira Shah",
-      preferredNeighborhood: "Bandra West",
-      primaryMood: "date-night",
     },
   });
 

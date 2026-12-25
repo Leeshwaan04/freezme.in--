@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Clock, MapPin, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { ShareActions } from "@/components/ShareActions";
+import { BookPlanButton } from "@/components/BookPlanButton";
 import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
 
 export const dynamic = "force-dynamic";
@@ -114,10 +115,10 @@ export default async function ItineraryCanonicalPage({
       },
       {
         "@type": "Question",
-        name: "Can I compare suppliers or book individual stops cleanly?",
+        name: "Can I book the whole plan, or just one stop?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Yes. Every stop links directly to its canonical Mumbai Freezme page with live BookMyShow, District, and Direct zero-fee supplier comparisons.",
+          text: "Either. Book this plan holds seats at every stop whose venue takes online bookings and takes one payment; each stop also links to its own page where you can book just that one.",
         },
       },
     ],
@@ -169,6 +170,22 @@ export default async function ItineraryCanonicalPage({
         <p className="text-base text-[#5A544C] leading-relaxed">{plan.summary}</p>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
+          <BookPlanButton
+            stops={plan.stops.map((stop) => ({
+              id: stop.id,
+              timeLabel: stop.timeLabel,
+              experience: {
+                id: stop.experience.id,
+                slug: stop.experience.slug,
+                title: stop.experience.title,
+                neighborhood: stop.experience.neighborhood,
+              },
+            }))}
+            partySize={plan.partySize}
+            planTitle={plan.title}
+            label="Book this plan"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] transition"
+          />
           <Link
             href={`/?prompt=${encodeURIComponent(plan.prompt)}`}
             className="inline-flex items-center gap-2 rounded-xl bg-[#D94E28] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#B93D1B] transition"
@@ -233,7 +250,7 @@ export default async function ItineraryCanonicalPage({
                     href={`/experiences/${stop.experience.slug}`}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#141312] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D94E28] transition"
                   >
-                    Compare Suppliers &amp; Book
+                    See slots &amp; book this stop
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>

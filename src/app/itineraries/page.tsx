@@ -44,7 +44,7 @@ export default async function MumbaiItinerariesDirectoryPage() {
         </h1>
         <p className="text-base text-[#5A544C] max-w-3xl">
           One search, one timed route, multiple Mumbai experiences. Open any curated plan to inspect
-          each stop, compare live supplier fees, or customize it in the Concierge.
+          each stop, see bookable slots, or customize it in the Concierge.
         </p>
         <Link
           href="/"

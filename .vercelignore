@@ -1,0 +1,7 @@
+# Command-line deploys upload this folder; keep local secrets and test output out of them.
+.env
+.env.*
+!.env.example
+test-results
+playwright-report
+scripts/backups

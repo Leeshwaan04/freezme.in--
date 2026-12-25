@@ -19,6 +19,7 @@ export async function sendTransactionalEmail(
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
+        signal: AbortSignal.timeout(8000),
         headers: {
           Authorization: `Bearer ${resendKey}`,
           "Content-Type": "application/json",
@@ -40,6 +41,7 @@ export async function sendTransactionalEmail(
     try {
       const res = await fetch("https://api.zeptomail.in/v1.1/email", {
         method: "POST",
+        signal: AbortSignal.timeout(8000),
         headers: {
           Authorization: zeptoToken,
           "Content-Type": "application/json",

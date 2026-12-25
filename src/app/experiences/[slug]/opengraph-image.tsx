@@ -19,7 +19,7 @@ export default async function ExperienceOpenGraphImage({
     .catch(() => null);
 
   let lowPrice = exp?.indicativePriceInr ?? 999;
-  let supplierCount = 1;
+  let supplierCount = 0;
   if (exp) {
     try {
       const live = await getLiveComparedOffers(exp.id);
@@ -33,12 +33,12 @@ export default async function ExperienceOpenGraphImage({
   }
 
   const locationLabel = `${exp?.neighborhood || "Mumbai"} | ${exp?.category || "EXPERIENCE"}`;
-  const ratingLabel = `${(exp?.rating ?? 4.8).toFixed(1)}/5 Verified`;
+  const ratingLabel = exp && exp.reviewCount > 0 ? `${exp.rating.toFixed(1)}/5 · ${exp.reviewCount} reviews` : "Mumbai experience";
   const titleText = exp?.title || "Curated Mumbai Experience";
   const subtitleText =
-    exp?.subtitle || "Compare live suppliers, zero-fee slots & book instantly on Freezme.";
+    exp?.subtitle || "Discover, plan and book on Freezme Mumbai.";
   const priceText = `From Rs.${lowPrice.toLocaleString("en-IN")}/pp`;
-  const supplierText = `${supplierCount} live supplier offer(s) compared`;
+  const supplierText = supplierCount > 0 ? "Bookable now" : "Coming soon";
 
   return new ImageResponse(
     (

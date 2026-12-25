@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getLiveComparedOffers } from "@/lib/partners/registry";
+import { verifiedPartnerWhere } from "@/lib/partners/verified";
 import { ExperienceDetailClient } from "@/components/ExperienceDetailClient";
 import { ShareActions } from "@/components/ShareActions";
 import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
@@ -47,15 +48,21 @@ export async function generateMetadata({
   }
 
   const lowestSlot = await prisma.liveInventorySlot.findFirst({
-    where: { experienceId: exp.id, availableUnits: { gt: 0 }, expiresAt: { gt: new Date() } },
+    where: {
+      experienceId: exp.id,
+      availableUnits: { gt: 0 },
+      expiresAt: { gt: new Date() },
+      startsAt: { gt: new Date() },
+      partner: verifiedPartnerWhere,
+    },
     orderBy: { finalPriceInr: "asc" },
     select: { finalPriceInr: true },
   });
   const startingPrice = lowestSlot?.finalPriceInr ?? exp.indicativePriceInr;
 
   const canonical = `${siteUrl}/experiences/${exp.slug}`;
-  const title = `${exp.title}, ${exp.neighborhood} — From ₹${startingPrice.toLocaleString("en-IN")} · ★${exp.rating.toFixed(1)} | Compare Tickets (2026)`;
-  const description = `${exp.subtitle} Compare zero-fee Direct slots & BookMyShow/District fees in ${exp.neighborhood}, Mumbai from ₹${startingPrice.toLocaleString("en-IN")}. ${exp.cancellationPolicy}`;
+  const title = `${exp.title}, ${exp.neighborhood} — From ₹${startingPrice.toLocaleString("en-IN")} (2026)`;
+  const description = `${exp.subtitle} In ${exp.neighborhood}, Mumbai, from ₹${startingPrice.toLocaleString("en-IN")} per person. Book on Freezme.`;
 
   return {
     title,
@@ -162,7 +169,32 @@ export default async function ExperienceCanonicalPage({
                 }
               : undefined,
         }
-      : {
+      : liveComparison.offers.length === 0
+        ? {
+            "@context": "https://schema.org",
+            "@type": "TouristAttraction",
+            name: exp.title,
+            description: exp.description,
+            image: `${siteUrl}${exp.imageUrl}`,
+            url: canonicalUrl,
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: exp.address,
+              addressLocality: "Mumbai",
+              addressRegion: "MH",
+              addressCountry: "IN",
+            },
+            geo: {
+              "@type": "GeoCoordinates",
+              latitude: exp.latitude,
+              longitude: exp.longitude,
+            },
+            aggregateRating:
+              exp.reviewCount > 0
+                ? { "@type": "AggregateRating", ratingValue: exp.rating, reviewCount: exp.reviewCount }
+                : undefined,
+          }
+        : {
           "@context": "https://schema.org",
           "@type": "Event",
           name: exp.title,
@@ -193,7 +225,7 @@ export default async function ExperienceCanonicalPage({
             priceCurrency: "INR",
             lowPrice,
             highPrice,
-            offerCount: Math.max(1, liveComparison.offers.length),
+            offerCount: liveComparison.offers.length,
             availability: "https://schema.org/InStock",
             url: canonicalUrl,
           },
@@ -243,7 +275,7 @@ export default async function ExperienceCanonicalPage({
           "@type": "Answer",
           text: `${exp.title} starts from ₹${lowPrice.toLocaleString(
             "en-IN"
-          )} per person across ${Math.max(1, liveComparison.offers.length)} live compared supplier option(s) on Freezme.`,
+          )} per person on Freezme.`,
         },
       },
       {
@@ -256,10 +288,10 @@ export default async function ExperienceCanonicalPage({
       },
       {
         "@type": "Question",
-        name: `What is the cancellation policy for ${exp.title}?`,
+        name: `Can I cancel or get a refund for ${exp.title}?`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: exp.cancellationPolicy,
+          text: "All Freezme bookings are final sale. Please check the date, time and number of guests before you pay. Your seats are held for 10 minutes while you complete payment.",
         },
       },
     ],
@@ -321,9 +353,6 @@ export default async function ExperienceCanonicalPage({
           <span className="text-[#141312] font-semibold">{exp.neighborhood}</span>
         </nav>
 
-        <span className="font-mono-data text-[11px] uppercase tracking-wider rounded-full border border-[#E5DDD0] bg-[#FAF6F0] px-3 py-1 text-[#5A544C]">
-          Canonical ID · {exp.freezmeId}
-        </span>
       </div>
 
       {/* Hero Editorial Card */}
@@ -345,10 +374,12 @@ export default async function ExperienceCanonicalPage({
                 <span className="rounded-full bg-[#141312] px-3 py-0.5 font-mono-data text-[11px] uppercase tracking-wider text-white">
                   {exp.category} · {exp.subcategory}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF6F0] border border-[#E5DDD0] px-2.5 py-0.5 text-xs font-semibold text-[#141312]">
-                  <Star className="h-3.5 w-3.5 fill-[#D94E28] text-[#D94E28]" />
-                  {exp.rating.toFixed(1)} ({exp.reviewCount})
-                </span>
+                {exp.reviewCount > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF6F0] border border-[#E5DDD0] px-2.5 py-0.5 text-xs font-semibold text-[#141312]">
+                    <Star className="h-3.5 w-3.5 fill-[#D94E28] text-[#D94E28]" />
+                    {exp.rating.toFixed(1)} ({exp.reviewCount})
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#1B6B4A]/10 px-2.5 py-0.5 text-xs font-semibold text-[#1B6B4A]">
                   <MapPin className="h-3.5 w-3.5" />
                   {exp.neighborhood}, Mumbai
@@ -383,11 +414,11 @@ export default async function ExperienceCanonicalPage({
                 </div>
                 <div className="rounded-xl bg-[#FAF6F0] p-3">
                   <p className="font-mono-data uppercase text-[10px] text-[#5A544C]">
-                    Cancellation Rule
+                    Booking terms
                   </p>
                   <p className="font-semibold text-[#141312] mt-0.5 inline-flex items-center gap-1">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#1B6B4A] shrink-0" />
-                    <span>{exp.cancellationPolicy}</span>
+                    <span>All bookings are final sale</span>
                   </p>
                 </div>
               </div>
@@ -426,7 +457,7 @@ export default async function ExperienceCanonicalPage({
         </div>
       </article>
 
-      {/* Live Supplier Comparison + Unified Booking */}
+      {/* Bookable slots */}
       <ExperienceDetailClient
         experience={clientExperience}
         initialOffers={liveComparison.offers}
@@ -505,7 +536,7 @@ export default async function ExperienceCanonicalPage({
         <section className="space-y-4">
           <div>
             <p className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-              Freezme Experience Graph
+              Pairs well with
             </p>
             <h2 className="font-serif-display text-2xl sm:text-3xl text-[#141312]">
               What Mumbai Locals Pair Next

@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Freezme — Mumbai Experience OS",
+    name: "Freezme — Mumbai evening plans",
     short_name: "Freezme",
     description:
       "Discover, plan, and book curated Mumbai experiences, Open Social Tables, and unified group outings.",

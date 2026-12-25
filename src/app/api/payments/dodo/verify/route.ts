@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { confirmBookingPayment } from "@/lib/bookings/orchestrator";
+import { toCustomerBooking } from "@/lib/bookings/serialize";
 import { getDodoCheckoutSession, getDodoPayment, isDodoLiveConfigured } from "@/lib/payments/dodo";
 import { activatePassportPro } from "@/lib/payments/passport-pro";
 
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-      const pro = await activatePassportPro(user.id);
+      const pro = await activatePassportPro(user.id, payment.payment_id);
       return NextResponse.json({
         type: "PASSPORT_PRO",
         ...pro,
@@ -71,6 +72,31 @@ export async function POST(req: Request) {
           ? "Passport Pro membership verified and active!"
           : "Payment verified! Passport Pro + 250 bonus points unlocked.",
       });
+    }
+
+    if (kind === "BOOKING_BUNDLE" && payment.metadata?.bookingIds) {
+      // One payment for a whole plan: confirm every stop, and say which (if any) could not be
+      const ids = payment.metadata.bookingIds.split(",").filter(Boolean);
+      const bookings = [];
+      const errors: Array<{ bookingId: string; error: string }> = [];
+      for (const bookingId of ids) {
+        try {
+          const result = await confirmBookingPayment({
+            bookingId,
+            userId: user.id,
+            gateway: "DODO_LIVE",
+            dodoPaymentId: payment.payment_id,
+            dodoSessionId: parsed.data.sessionId,
+          });
+          bookings.push(toCustomerBooking(result.booking));
+        } catch (err) {
+          errors.push({ bookingId, error: err instanceof Error ? err.message : "Could not confirm this stop." });
+        }
+      }
+      if (bookings.length === 0) {
+        return NextResponse.json({ type: "BOOKING_BUNDLE", error: errors[0]?.error ?? "Could not confirm this plan.", errors }, { status: 400 });
+      }
+      return NextResponse.json({ type: "BOOKING_BUNDLE", bookings, errors });
     }
 
     if (kind === "BOOKING" && payment.metadata?.bookingId) {
@@ -84,6 +110,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         type: "BOOKING",
         ...result,
+        booking: toCustomerBooking(result.booking),
       });
     }
 

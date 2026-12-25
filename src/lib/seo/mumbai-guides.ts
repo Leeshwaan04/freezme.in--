@@ -3,7 +3,7 @@ export interface MumbaiGuideFaq {
   answer: string;
 }
 
-export type MumbaiGuideGroup = "Intent" | "Neighborhood" | "Category & Budget";
+export type MumbaiGuideGroup = "Occasion" | "Neighborhood" | "Category & Budget";
 
 export interface MumbaiGuideDefinition {
   slug: string;
@@ -31,12 +31,12 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   // === INTENT & OCCASIONS ===
   {
     slug: "date-night",
-    group: "Intent",
+    group: "Occasion",
     h1: "Best Date Night Experiences & Rooftop Plans in Mumbai",
     metaTitle: "Best Date Night Ideas & Rooftop Plans in Mumbai",
     metaDescription:
       "Discover candlelit Worli rooftops, Bandra craft coffee tastings, underground comedy rooms, and vinyl listening bars curated into one bookable Mumbai date plan.",
-    eyebrow: "Mumbai Intent Guide · Couples & Evenings",
+    eyebrow: "Mumbai Guide · Couples & Evenings",
     intro:
       "Skip restaurant-blog guesswork. Pair Bandra single-estate coffee, prime Khar comedy, and Arabian Sea rooftop dining into one timed evening under your budget.",
     conciergePrompt: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
@@ -54,22 +54,22 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
           "Date night experiences in Bandra, Worli, and Kala Ghoda typically range from ₹450/person for specialty coffee flights to ₹1,850/person for skyline rooftop dining. Most 3-stop AI itineraries fit cleanly inside ₹3,500–₹5,000 for two.",
       },
       {
-        question: "Can I compare partner convenience fees before booking?",
+        question: "Do I see the full price before I book?",
         answer:
-          "Yes. Every Mumbai venue page compares live pricing across BookMyShow, District, and zero-fee Direct Merchant slots side by side.",
+          "Yes. Every Mumbai experience page shows its current bookable slots with per-person prices that already include all fees, so you can pick a time and book in one place.",
       },
     ],
   },
   {
     slug: "fun-with-friends",
-    group: "Intent",
+    group: "Occasion",
     h1: "Fun Things to Do With Friends in Mumbai This Weekend",
     metaTitle: "Fun Group Activities & Things to Do With Friends in Mumbai",
     metaDescription:
       "From Lower Parel electric go-karting and Colaba escape rooms to Bandra floodlit padel and warehouse concerts — plan and vote with friends on Freezme.",
-    eyebrow: "Mumbai Intent Guide · Crews & Birthdays",
+    eyebrow: "Mumbai Guide · Crews & Birthdays",
     intro:
-      "End WhatsApp group-chat indecision. Shortlist high-energy Mumbai group spots, compare live partner fees, split per-person budgets, and vote together.",
+      "End WhatsApp group-chat indecision. Shortlist high-energy Mumbai group spots, split per-person budgets, and vote together.",
     conciergePrompt: "Plan a birthday celebration for 6 friends in Bandra under ₹8,000",
     keywords: [
       "things to do with friends in mumbai",
@@ -93,7 +93,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   },
   {
     slug: "solo-meetups",
-    group: "Intent",
+    group: "Occasion",
     h1: "Going Solo in Mumbai? Open Social Tables & Group Meetups",
     metaTitle: "Solo Meetups & Open Social Tables in Mumbai",
     metaDescription:
@@ -125,12 +125,12 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   },
   {
     slug: "this-weekend",
-    group: "Intent",
+    group: "Occasion",
     h1: "Things to Do in Mumbai This Weekend — Curated Plans & Live Slots",
     metaTitle: "Things to Do in Mumbai This Weekend | Freezme",
     metaDescription:
-      "Browse live verified Mumbai events, concerts, rooftop dining, movies, sports, and adventure slots this weekend—all compared in one unified search.",
-    eyebrow: "Mumbai Weekend Dispatch · Live Inventory",
+      "Browse Mumbai events, concerts, rooftop dining, movies, sports, and adventure plans for this weekend—all in one search.",
+    eyebrow: "Mumbai Weekend Dispatch · Bookable This Weekend",
     intro:
       "Every weekend plan across Mumbai—Movies, Live Comedy, Concerts, Dining, Sports, and Coastal Adventures—normalized into one unified view.",
     conciergePrompt: "Build a complete Saturday Mumbai plan for 2 under ₹5,000",
@@ -142,25 +142,25 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     discoverFilter: {},
     faqs: [
       {
-        question: "What makes Freezme different from browsing BookMyShow or District directly?",
+        question: "What makes Freezme different from browsing separate ticketing and dining apps?",
         answer:
-          "Instead of hunting across five separate apps by category, Freezme starts from your mood, group size, and budget, compares participating supplier fees in one view, and strings stops into a timed weekend plan.",
+          "Instead of hunting across five separate apps by category, Freezme starts from your mood, group size, and budget, and strings stops into a timed weekend plan you can share and book.",
       },
       {
         question: "Are live weekend ticket prices guaranteed?",
         answer:
-          "Slots badged Live Verified reflect active partner availability feeds with transparent convenience fees and hold expiry rules before checkout.",
+          "Slots marked Confirmed by venue are entered by the venue itself. Prices include all fees, and we hold your seats for 10 minutes while you pay.",
       },
     ],
   },
   {
     slug: "relax-and-unwind",
-    group: "Intent",
+    group: "Occasion",
     h1: "Relaxing Spas, Vinyl Lounges & Slow Experiences in Mumbai",
     metaTitle: "Relaxing Spas, Pottery & Slow Weekend Plans in Mumbai",
     metaDescription:
       "Unwind with Juhu botanical sound baths, Kala Ghoda wheel pottery, heritage vinyl jazz bars, and slow weekend coastal escapes around Mumbai.",
-    eyebrow: "Mumbai Intent Guide · Wellness & Slow Living",
+    eyebrow: "Mumbai Guide · Wellness & Slow Living",
     intro:
       "Reset from Mumbai traffic without leaving the city limits: sound healing sanctuaries, tactile clay workshops, vinyl listening rooms, and misty hillside villas.",
     conciergePrompt: "Slow Sunday spa and vinyl listening in Juhu under ₹4,500",
@@ -180,12 +180,12 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   },
   {
     slug: "adventure-activities",
-    group: "Intent",
+    group: "Occasion",
     h1: "Adventure Activities, Karting, Kayaking & Escape Rooms in Mumbai",
     metaTitle: "Adventure & Outdoor Activities in Mumbai | Freezme",
     metaDescription:
       "Go sunrise kayaking off Colaba, race electric go-karts at Lower Parel, crack Bandra escape rooms, or play floodlit rooftop padel in Mumbai.",
-    eyebrow: "Mumbai Intent Guide · Adrenaline & Outdoors",
+    eyebrow: "Mumbai Guide · Adrenaline & Outdoors",
     intro:
       "When 'we are bored' hits on a Saturday afternoon, pick high-energy indoor and coastal Mumbai challenges with live slot checks.",
     conciergePrompt: "We are bored, find exciting adventure activities in Mumbai under ₹2,000",
@@ -205,12 +205,12 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   },
   {
     slug: "birthday-outings",
-    group: "Intent",
+    group: "Occasion",
     h1: "Best Birthday Party & Celebration Places in Mumbai",
     metaTitle: "Unique Birthday Celebration Ideas & Group Outings in Mumbai",
     metaDescription:
       "Celebrate birthdays in Mumbai with private karting heats, boutique bowling lanes, warehouse concerts, escape games, and group voting links.",
-    eyebrow: "Mumbai Intent Guide · Birthdays & Milestones",
+    eyebrow: "Mumbai Guide · Birthdays & Milestones",
     intro:
       "Skip generic dinner reservations—combine an interactive icebreaker activity with late-night comedy or dining and let your crew vote before locking seats.",
     conciergePrompt: "Plan a birthday celebration for 6 friends in Mumbai under ₹9,000",
@@ -230,7 +230,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   },
   {
     slug: "rainy-day-indoor",
-    group: "Intent",
+    group: "Occasion",
     h1: "Best Indoor & Monsoon-Safe Things to Do in Mumbai",
     metaTitle: "Indoor Activities & Rainy Day Plans in Mumbai | Freezme",
     metaDescription:
@@ -261,7 +261,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     h1: "Top Experiences, Cafes, Comedy & Nightlife in Bandra West",
     metaTitle: "Best Things to Do in Bandra West, Mumbai",
     metaDescription:
-      "Explore Pali Hill craft coffee tastings, Khar comedy clubs, Carter Road padel courts, and BKC luxury cinema with live supplier fee comparison.",
+      "Explore Pali Hill craft coffee tastings, Khar comedy clubs, Carter Road padel courts, and BKC luxury cinema, with bookable slots where venues have opened them.",
     eyebrow: "Mumbai Hub Guide · Bandra & Khar",
     intro:
       "Walkable backlanes, late-night comedy, specialty roasters, and floodlit racquet courts—clustered within 3 km in Bandra West and Khar.",
@@ -398,7 +398,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
       {
         question: "What pairs well before rooftop dinner in Worli?",
         answer:
-          "Freezme's Experience Graph pairs early-evening go-karting in Lower Parel or Kala Ghoda galleries with twilight skyline seating in Worli.",
+          "Freezme pairs early-evening go-karting in Lower Parel or Kala Ghoda galleries with twilight skyline seating in Worli.",
       },
     ],
   },
@@ -434,7 +434,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
       "High-value Mumbai comedy shows, padel courts, craft coffee flights, escape rooms, and electric karting heats with transparent convenience fees under ₹2,000.",
     eyebrow: "Mumbai Budget Guide · Under ₹2,000/pp",
     intro:
-      "Great weekends don't require ₹10,000 tabs. Compare Direct Merchant zero-fee slots against ticketing apps to keep your outing under ₹2,000 per person.",
+      "Great weekends don't require ₹10,000 tabs. Browse venue-direct slots and plan an outing under ₹2,000 per person.",
     conciergePrompt: "Find something exciting in Mumbai under ₹2,000 this Saturday",
     keywords: [
       "things to do in mumbai under 2000",
@@ -459,7 +459,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
       "Discover wallet-friendly Bandra coffee tastings, comedy open mics, and padel sessions in Mumbai under ₹1,000 with zero hidden ticketing surprises.",
     eyebrow: "Mumbai Value Guide · Under ₹1,000/pp",
     intro:
-      "Spontaneous weekday and weekend outings in Mumbai that cost less than a food-delivery binge—sorted by lowest live convenience fee.",
+      "Spontaneous weekday and weekend outings in Mumbai that cost less than a food-delivery binge—with the full per-person price, GST and fees included, shown before you book.",
     conciergePrompt: "Spontaneous evening in Mumbai under ₹1,000",
     keywords: [
       "things to do in mumbai under 1000",
@@ -478,21 +478,21 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   {
     slug: "comedy-shows-mumbai",
     group: "Category & Budget",
-    h1: "Live Stand-Up Comedy Shows in Mumbai — Compare Tickets & Fees",
+    h1: "Live Stand-Up Comedy Shows in Mumbai — Find & Book Tickets",
     metaTitle: "Best Stand-Up Comedy Shows in Mumbai | Freezme",
     metaDescription:
-      "Compare live seat availability and convenience fees for Khar and Bandra stand-up comedy rooms across Direct Merchant, BookMyShow, and District feeds.",
+      "Find stand-up comedy rooms in Khar and Bandra, see venue-confirmed seat availability, and book direct.",
     eyebrow: "Mumbai Category Guide · Comedy",
     intro:
-      "Stop paying extra platform convenience fees on identical comedy lineups. Compare Direct zero-fee comedy tickets and pair with pre-show coffee nearby.",
+      "Book comedy tickets direct from the venue and pair them with pre-show coffee nearby.",
     conciergePrompt: "Stand-up comedy and dinner in Bandra tonight under ₹3,000",
     keywords: ["comedy shows in mumbai", "the habitat khar tickets", "stand up comedy bandra"],
     discoverFilter: { category: "EVENTS", q: "comedy" },
     faqs: [
       {
-        question: "Why compare suppliers for Mumbai comedy tickets on Freezme?",
+        question: "Why book Mumbai comedy tickets on Freezme?",
         answer:
-          "The exact same comedy showcase can carry ₹0 convenience fee via Direct Merchant vs ₹60–₹120+ per ticket via third-party ticketing portals.",
+          "You book seats straight from verified venues, see the full ticket price with GST and fees before you pay, and can pair the show with dinner or drinks nearby in the same plan.",
       },
     ],
   },
@@ -526,7 +526,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
       "Book skyline rooftop suppers in Worli and artisanal coffee tastings in Pali Hill, Bandra—paired cleanly with post-dinner activities.",
     eyebrow: "Mumbai Category Guide · Dining & Coffee",
     intro:
-      "Intent-led Mumbai food & beverage experiences—never just generic restaurant listings, always bookable with surrounding pre/post-dinner ideas.",
+      "Occasion-led Mumbai food & drink experiences—never just generic restaurant listings, always bookable with surrounding pre/post-dinner ideas.",
     conciergePrompt: "Craft coffee tasting and rooftop dinner in Mumbai for 2 under ₹5,000",
     keywords: ["rooftop restaurants in mumbai", "specialty coffee bandra", "date dining worli"],
     discoverFilter: { category: "DINING" },
@@ -565,10 +565,10 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     h1: "Luxury Recliners & Boutique Cinema Experiences in Mumbai",
     metaTitle: "Luxury Cinema & Director's Cut Screens in Mumbai | Freezme",
     metaDescription:
-      "Compare recliner pricing and convenience fees for Bandra/BKC boutique cinemas and bundle pre-movie cafes in one evening plan.",
+      "Boutique recliner cinemas in Bandra and BKC, with the full ticket price shown up front, paired with a pre-movie cafe in one evening plan.",
     eyebrow: "Mumbai Category Guide · Cinema",
     intro:
-      "Upgrade Friday movie night beyond static seat maps—compare live exhibitor fees and chain nearby dessert or late-night bites automatically.",
+      "Upgrade Friday movie night beyond static seat maps—chain nearby dessert or late-night bites into one plan.",
     conciergePrompt: "Luxury movie night and dessert near Bandra for 2 under ₹4,000",
     keywords: ["luxury cinema mumbai", "maison inox bkc tickets", "movie date ideas bandra"],
     discoverFilter: { category: "MOVIES" },
@@ -586,7 +586,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     h1: "Wellness Sanctuaries, Spas & Weekend Getaways Near Mumbai",
     metaTitle: "Luxury Spas & Weekend Stays Near Mumbai | Freezme",
     metaDescription:
-      "Escape to coastal sound-healing spas in Juhu or boutique villa getaways near Mumbai with transparent pricing and flexible cancellation policies.",
+      "Escape to coastal sound-healing spas in Juhu or boutique villa getaways near Mumbai with transparent per-person pricing.",
     eyebrow: "Mumbai Category Guide · Stays & Wellness",
     intro:
       "Short weekend resets when you want full downtime—combining Juhu sanctuaries and easy drive-out escapes with vetted hospitality partners.",
@@ -595,9 +595,9 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     discoverFilter: { category: "STAYS" },
     faqs: [
       {
-        question: "What cancellation terms apply to Mumbai stays and spas?",
+        question: "Can I cancel or get a refund on a booking?",
         answer:
-          "Each stay or wellness listing displays its exact Freezme refund window (typically 24–48 hours prior) transparently before you reserve a hold.",
+          "All Freezme bookings are final sale, so please check the date, time and number of guests before you pay. Your seats are held for 10 minutes while you complete payment.",
       },
     ],
   },
@@ -605,12 +605,12 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   // === COMBINATORIAL HUB x INTENT LANDERS ===
   {
     slug: "bandra-date-night",
-    group: "Intent",
+    group: "Occasion",
     h1: "Best Date Night Ideas in Bandra West & Khar (2026)",
     metaTitle: "Date Night Ideas in Bandra West & Khar, Mumbai",
     metaDescription:
       "Plan a Bandra date night pairing single-origin Pali Hill coffee tastings, underground Khar comedy, and boutique luxury screens under your budget.",
-    eyebrow: "Bandra Couple Guide · Intent × Hub",
+    eyebrow: "Bandra Couple Guide · Date Night",
     intro:
       "Keep travel time under 10 minutes: Pali Hill cafes, Khar comedy rooms, Carter Road courts, and BKC boutique cinemas combined cleanly.",
     conciergePrompt: "Romantic date night in Bandra West for 2 under ₹4,500",
@@ -630,10 +630,10 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     h1: "Stand-Up Comedy Clubs & Night Shows in Bandra & Khar",
     metaTitle: "Best Comedy Shows in Bandra & Khar, Mumbai",
     metaDescription:
-      "Compare direct box-office vs aggregator convenience fees for Bandra and Khar underground stand-up comedy rooms tonight and this weekend.",
+      "Stand-up comedy rooms in Bandra and Khar tonight and this weekend, booked direct from the venue with the full price shown up front.",
     eyebrow: "Bandra Hub Guide · Live Comedy",
     intro:
-      "Skip inflated third-party convenience fees on Bandra & Khar stand-up rooms—compare Direct zero-fee tickets alongside BookMyShow and District.",
+      "Book Bandra & Khar stand-up rooms direct, with all fees shown up front.",
     conciergePrompt: "Comedy show and coffee in Bandra West for 2 under ₹2,500",
     keywords: ["comedy show bandra", "the habitat khar shows", "stand up comedy khar"],
     discoverFilter: { neighborhood: "Bandra West", category: "EVENTS" },
@@ -647,12 +647,12 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   },
   {
     slug: "lower-parel-with-friends",
-    group: "Intent",
+    group: "Occasion",
     h1: "Best Group Outings & Activities With Friends in Lower Parel",
     metaTitle: "Things to Do With Friends in Lower Parel, Mumbai",
     metaDescription:
       "Race electric karts at Kamala Mills, split costs transparently, and vote on post-race hangout spots in Lower Parel & Worli.",
-    eyebrow: "Lower Parel Crew Guide · Intent × Hub",
+    eyebrow: "Lower Parel Crew Guide · Group Night Out",
     intro:
       "High-energy group hangs around Lower Parel mill compounds—ideal for college squads, birthdays, and Friday post-office crews.",
     conciergePrompt: "Group activity and dinner in Lower Parel for 4 friends under ₹8,000",
@@ -668,12 +668,12 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   },
   {
     slug: "colaba-adventure",
-    group: "Intent",
+    group: "Occasion",
     h1: "Sunrise Kayaking, Escape Rooms & Adventures in Colaba",
     metaTitle: "Outdoor & Escape Adventure Ideas in Colaba, South Mumbai",
     metaDescription:
       "Paddle off Apollo Bunder at dawn or team up inside Colaba heist escape rooms with transparent live pricing.",
-    eyebrow: "South Mumbai Adventure · Intent × Hub",
+    eyebrow: "South Mumbai Guide · Adventure",
     intro:
       "Coastal mornings and adrenaline puzzles across Colaba—bookable solo via Open Social Tables or together with your crew.",
     conciergePrompt: "Adventure day in Colaba for 2 under ₹3,500",
@@ -710,7 +710,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   },
   {
     slug: "powai-team-outings",
-    group: "Intent",
+    group: "Occasion",
     h1: "Team Outings, Bowling & Group Hangouts in Powai, Mumbai",
     metaTitle: "Team Outings & Group Activities in Powai, Mumbai",
     metaDescription:

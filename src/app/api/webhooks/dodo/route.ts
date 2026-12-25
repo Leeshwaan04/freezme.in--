@@ -44,13 +44,25 @@ export async function POST(req: Request) {
         }).catch((err) => {
           console.error("Webhook booking confirmation error:", err);
         });
+      } else if (meta.type === "BOOKING_BUNDLE" && meta.bookingIds && meta.userId) {
+        // One payment for a whole plan: confirm each stop (each confirmation re-checks the payment)
+        for (const bookingId of meta.bookingIds.split(",").filter(Boolean)) {
+          await confirmBookingPayment({
+            bookingId,
+            userId: meta.userId,
+            gateway: "DODO_LIVE",
+            dodoPaymentId: event.data.payment_id,
+          }).catch((err) => {
+            console.error(`Webhook plan booking confirmation error (${bookingId}):`, err);
+          });
+        }
       } else if (
         meta.type === "PASSPORT_PRO" &&
         meta.userId &&
         event.data.currency === "INR" &&
         (event.data.total_amount ?? 0) >= 29900
       ) {
-        await activatePassportPro(meta.userId).catch((err) => {
+        await activatePassportPro(meta.userId, event.data.payment_id).catch((err) => {
           console.error("Webhook Passport Pro activation error:", err);
         });
       }

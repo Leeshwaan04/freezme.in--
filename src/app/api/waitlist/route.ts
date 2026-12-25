@@ -81,19 +81,20 @@ export async function POST(req: Request) {
       )
       .join("");
 
-    void sendTransactionalEmail({
+    // Awaited so the page only says "check your inbox" when an email really went out.
+    const delivery = await sendTransactionalEmail({
       to: email,
       subject: `Your ₹200 Freezme Mumbai Code (FREEZME200) + ${neighborhood} Picks`,
       html: `<div style="font-family:sans-serif;max-width:540px;padding:16px;color:#141312;">
         <p style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#D94E28;"><strong>FREEZME MUMBAI · WEEKEND DISPATCH</strong></p>
         <h2 style="margin:8px 0;">Hi ${escapeHtml(cleanName)}, here is ₹200 off your next Mumbai outing!</h2>
-        <p style="font-size:14px;color:#5A544C;">Apply coupon code <strong>FREEZME200</strong> on any booking ₹999+ (or <strong>MUMBAI15</strong> for 15% off ₹1,500+) via Direct Merchant checkout.</p>
+        <p style="font-size:14px;color:#5A544C;">Apply coupon code <strong>FREEZME200</strong> on any booking ₹999+ (or <strong>MUMBAI15</strong> for 15% off ₹1,500+) at checkout.</p>
         ${picksHtml ? `<p style="font-size:14px;margin-top:14px;"><strong>Top live picks near ${escapeHtml(neighborhood)}:</strong></p><ul>${picksHtml}</ul>` : ""}
         <p style="font-size:13px;color:#5A544C;margin-top:14px;">Explore all curated plans: <a href="${siteUrl}/mumbai">${siteUrl}/mumbai</a></p>
       </div>`,
     });
 
-    return NextResponse.json({ lead, totalLeads }, { status: 201 });
+    return NextResponse.json({ lead, totalLeads, emailed: delivery.sent }, { status: 201 });
   } catch (error) {
     console.error("Waitlist failed:", error);
     return NextResponse.json({ error: "Failed to register early access." }, { status: 500 });

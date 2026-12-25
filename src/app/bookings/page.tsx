@@ -3,30 +3,34 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import {
-  Ticket,
-  CheckCircle2,
-  RotateCcw,
-  Timer,
-  UserCheck,
-  Loader2,
-  CreditCard,
-  Compass,
-} from "lucide-react";
+import { Ticket, CheckCircle2, Timer, Loader2, CreditCard, Compass, XCircle } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { formatInr, type BookingRecord } from "@/lib/client-types";
+import { payForBooking } from "@/lib/client-payments";
 
-const STATUS_FILTERS = ["ALL", "CONFIRMED", "HOLD_RESERVED", "REFUNDED", "EXPIRED"] as const;
+const STATUS_FILTERS = [
+  { key: "ALL", label: "All" },
+  { key: "CONFIRMED", label: "Confirmed" },
+  { key: "HOLD_RESERVED", label: "Awaiting payment" },
+  { key: "CLOSED", label: "Closed" },
+] as const;
+
+const STATUS_LABEL: Record<string, string> = {
+  CONFIRMED: "Confirmed",
+  HOLD_RESERVED: "Awaiting payment",
+  EXPIRED: "Hold expired",
+  CANCELLED: "Released",
+  REFUNDED: "Closed",
+  INITIATED: "Started",
+};
 
 export default function BookingsPage() {
-  const { user, loginWithDemo, refreshUser, openAuthModal } = useAuth();
+  const { user, refreshUser, openAuthModal } = useAuth();
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
-  const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]>("ALL");
+  const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]["key"]>("ALL");
   const [actionId, setActionId] = useState<string | null>(null);
-  const [cancelReasonById, setCancelReasonById] = useState<Record<string, string>>({});
-  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [dodoNotice, setDodoNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,20 +105,29 @@ export default function BookingsPage() {
         });
         const json = (await res.json()) as {
           booking?: { freezmeBookingCode?: string };
+          bookings?: Array<{ freezmeBookingCode?: string }>;
+          errors?: Array<{ error: string }>;
           error?: string;
         };
         if (!active) return;
         window.history.replaceState({}, "", "/bookings");
         if (!res.ok) {
-          setError(json.error || "Could not verify Dodo payment.");
+          setError(json.error || "We could not verify that payment. If you were charged, contact support with your booking code.");
           return;
         }
-        setDodoNotice(
-          `Payment verified via Dodo Payments! Booking ${json.booking?.freezmeBookingCode ?? ""} confirmed.`
-        );
+        if (json.bookings) {
+          // A whole plan paid in one go
+          const codes = json.bookings.map((b) => b.freezmeBookingCode).filter(Boolean).join(", ");
+          setDodoNotice(`Payment received! Your plan is booked: ${codes}.`);
+          if (json.errors?.length) {
+            setError(`Some stops need attention: ${json.errors.map((e) => e.error).join(" ")}`);
+          }
+        } else {
+          setDodoNotice(`Payment received! Booking ${json.booking?.freezmeBookingCode ?? ""} is confirmed.`);
+        }
         await Promise.all([loadBookings(), refreshUser()]);
       } catch {
-        if (active) setError("Network error verifying Dodo payment return.");
+        if (active) setError("Network error while confirming your payment. Refresh this page in a moment.");
       }
     }
     void verifyReturn();
@@ -123,74 +136,50 @@ export default function BookingsPage() {
     };
   }, [user?.id, loadBookings, refreshUser]);
 
-  async function handleDemoLogin() {
-    setActionId("demo");
-    await loginWithDemo("CONSUMER");
-    await loadBookings();
-    setActionId(null);
-  }
 
-  async function handleConfirmHold(bookingId: string) {
+  async function handlePay(bookingId: string) {
     setActionId(bookingId);
     setError(null);
-    try {
-      const res = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gateway: "RAZORPAY_SIM" }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(data.error || "Failed to confirm hold.");
-      }
+    const result = await payForBooking(bookingId);
+    if (!result.ok) {
+      setError(result.error);
+      setActionId(null);
+      return;
+    }
+    if (!result.redirected) {
       await Promise.all([loadBookings(), refreshUser()]);
-    } catch {
-      setError("Network error confirming booking.");
-    } finally {
       setActionId(null);
     }
   }
 
-  async function handleCancelRefund(bookingId: string) {
+  async function handleRelease(bookingId: string) {
     setActionId(bookingId);
     setError(null);
     try {
-      const reason = cancelReasonById[bookingId]?.trim() || "Change of weekend plans";
-      const res = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(data.error || "Could not cancel booking.");
-        return;
-      }
-      setConfirmCancelId(null);
+      await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/release`, { method: "POST" });
       await Promise.all([loadBookings(), refreshUser()]);
     } catch {
-      setError("Network error requesting refund.");
+      setError("Network error releasing your hold.");
     } finally {
       setActionId(null);
     }
   }
 
   const visibleBookings =
-    statusFilter === "ALL" ? bookings : bookings.filter((b) => b.status === statusFilter);
+    statusFilter === "ALL"
+      ? bookings
+      : statusFilter === "CLOSED"
+        ? bookings.filter((b) => ["EXPIRED", "CANCELLED", "REFUNDED"].includes(b.status))
+        : bookings.filter((b) => b.status === statusFilter);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-4 border-b border-[#E5DDD0] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <span className="font-mono-data inline-block border border-[#E5DDD0] bg-white px-2.5 py-1 text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-            Tier 3 Immutable Transaction Ledger
-          </span>
-          <h1 className="font-serif-display text-4xl sm:text-5xl text-[#141312]">
-            Unified Bookings &amp; Refunds
-          </h1>
+          <h1 className="font-serif-display text-4xl text-[#141312] sm:text-5xl">My Bookings</h1>
           <p className="text-sm text-[#5A544C]">
-            Track Freezme orchestration holds, partner confirmation codes, Passport rewards, and
-            instant cancellation refunds.
+            Your confirmation codes, payments and Passport rewards. Show your code at check-in. All bookings are
+            final sale.
           </p>
         </div>
 
@@ -199,7 +188,7 @@ export default function BookingsPage() {
           className="inline-flex items-center gap-1.5 border border-[#141312] bg-white px-4 py-2.5 text-xs font-semibold text-[#141312] transition hover:bg-[#141312] hover:text-white"
         >
           <Compass className="h-3.5 w-3.5 text-[#D94E28]" />
-          Discover Experiences
+          Discover experiences
         </Link>
       </div>
 
@@ -210,91 +199,74 @@ export default function BookingsPage() {
           ))}
         </div>
       ) : !authenticated ? (
-        <div className="border border-[#E5DDD0] bg-white p-8 sm:p-12 text-center space-y-5">
+        <div className="space-y-5 border border-[#E5DDD0] bg-white p-8 text-center sm:p-12">
           <Ticket className="mx-auto h-10 w-10 text-[#D94E28]" />
-          <div className="space-y-2 max-w-md mx-auto">
-            <h2 className="font-serif-display text-3xl text-[#141312]">
-              Sign in to view your bookings
-            </h2>
+          <div className="mx-auto max-w-md space-y-2">
+            <h2 className="font-serif-display text-3xl text-[#141312]">Sign in to see your bookings</h2>
             <p className="text-sm text-[#5A544C]">
-              Every Freezme booking is protected by idempotency keys, 10-minute slot holds, and
-              auditable payment &amp; refund records.
+              We&apos;ll email you a 6-digit code — no password needed.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              disabled={actionId === "demo"}
-              onClick={() => void handleDemoLogin()}
-              className="inline-flex items-center gap-2 bg-[#D94E28] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#B93D1B]"
-            >
-              {actionId === "demo" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <UserCheck className="h-4 w-4" />
-              )}
-              1-Click Demo Consumer Login (Aarav)
-            </button>
-            <button
-              type="button"
-              onClick={openAuthModal}
-              className="border border-[#141312] bg-white px-5 py-3 text-xs font-semibold text-[#141312]"
-            >
-              Email Sign In
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={openAuthModal}
+            className="bg-[#D94E28] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#B93D1B]"
+          >
+            Sign in with email
+          </button>
         </div>
       ) : (
         <>
-          {/* Filter Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              {STATUS_FILTERS.map((s) => (
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter bookings">
+              {STATUS_FILTERS.map((f) => (
                 <button
-                  key={s}
+                  key={f.key}
                   type="button"
-                  onClick={() => setStatusFilter(s)}
-                  className={`font-mono-data border px-3 py-1.5 text-[11px] font-semibold uppercase transition ${
-                    statusFilter === s
+                  role="tab"
+                  aria-selected={statusFilter === f.key}
+                  onClick={() => setStatusFilter(f.key)}
+                  className={`border px-3 py-1.5 text-xs font-semibold transition ${
+                    statusFilter === f.key
                       ? "border-[#141312] bg-[#141312] text-white"
                       : "border-[#E5DDD0] bg-white text-[#5A544C] hover:border-[#141312]"
                   }`}
                 >
-                  {s.replace("_", " ")}
+                  {f.label}
                 </button>
               ))}
             </div>
             <span className="font-mono-data text-xs text-[#5A544C]">
-              Showing {visibleBookings.length} of {bookings.length} records
+              {visibleBookings.length} of {bookings.length}
             </span>
           </div>
 
           {dodoNotice && (
-            <div className="flex items-center gap-2 border border-[#236B4E]/40 bg-[#E6F4EE] px-4 py-3 text-xs font-semibold text-[#236B4E]">
+            <div
+              role="status"
+              className="flex items-center gap-2 border border-[#236B4E]/40 bg-[#E6F4EE] px-4 py-3 text-xs font-semibold text-[#236B4E]"
+            >
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{dodoNotice}</span>
             </div>
           )}
 
           {error && (
-            <div className="border border-[#D94E28]/40 bg-white px-4 py-3 text-xs font-medium text-[#B93D1B]">
+            <div role="alert" className="border border-[#D94E28]/40 bg-white px-4 py-3 text-xs font-medium text-[#B93D1B]">
               {error}
             </div>
           )}
 
           {visibleBookings.length === 0 ? (
-            <div className="border border-[#E5DDD0] bg-white p-10 text-center space-y-3">
+            <div className="space-y-3 border border-[#E5DDD0] bg-white p-10 text-center">
               <p className="font-serif-display text-2xl text-[#141312]">
-                No bookings found in this state.
+                {bookings.length === 0 ? "No bookings yet." : "Nothing here."}
               </p>
               <p className="text-sm text-[#5A544C]">
-                Pick any Mumbai experience on Discover, compare suppliers, and reserve a 10:00 hold.
+                Pick a Mumbai experience, choose a slot, and we&apos;ll hold your seats for 10 minutes while you pay.
               </p>
-              <Link
-                href="/"
-                className="inline-block bg-[#D94E28] px-5 py-2.5 text-xs font-semibold text-white"
-              >
-                Explore Experiences
+              <Link href="/" className="inline-block bg-[#D94E28] px-5 py-2.5 text-xs font-semibold text-white">
+                Explore experiences
               </Link>
             </div>
           ) : (
@@ -302,50 +274,30 @@ export default function BookingsPage() {
               {visibleBookings.map((b) => {
                 const statusBadge =
                   b.status === "CONFIRMED"
-                    ? "bg-[#E6F4EE] text-[#236B4E] border-[#236B4E]/30"
+                    ? "border-[#236B4E]/30 bg-[#E6F4EE] text-[#236B4E]"
                     : b.status === "HOLD_RESERVED"
-                      ? "bg-[#C98A2C]/15 text-[#916014] border-[#C98A2C]/40"
-                      : b.status === "REFUNDED"
-                        ? "bg-[#D94E28]/10 text-[#B93D1B] border-[#D94E28]/30"
-                        : "bg-[#F3ECE1] text-[#5A544C] border-[#E5DDD0]";
-
+                      ? "border-[#C98A2C]/40 bg-[#C98A2C]/15 text-[#916014]"
+                      : "border-[#E5DDD0] bg-[#F3ECE1] text-[#5A544C]";
                 const payment = b.payments[0];
-                const refund = b.refunds?.[0];
+                const holdLive = b.status === "HOLD_RESERVED" && new Date(b.holdExpiresAt) > new Date();
 
                 return (
-                  <article key={b.id} className="border border-[#E5DDD0] bg-white p-5 sm:p-6 space-y-4">
+                  <article key={b.id} className="space-y-4 border border-[#E5DDD0] bg-white p-5 sm:p-6">
                     <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                       <div className="flex items-start gap-4">
                         <div className="relative h-20 w-24 shrink-0 overflow-hidden bg-[#1A2130]">
-                          <Image
-                            src={b.experience.imageUrl}
-                            alt={b.experience.title}
-                            fill
-                            className="object-cover"
-                            sizes="96px"
-                          />
+                          <Image src={b.experience.imageUrl} alt={b.experience.title} fill className="object-cover" sizes="96px" />
                         </div>
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono-data text-xs font-bold text-[#141312]">
-                              {b.freezmeBookingCode}
+                            <span className="font-mono-data text-xs font-bold text-[#141312]">{b.freezmeBookingCode}</span>
+                            <span className={`font-mono-data border px-2 py-0.5 text-[10px] font-bold uppercase ${statusBadge}`}>
+                              {STATUS_LABEL[b.status] ?? b.status}
                             </span>
-                            <span
-                              className={`font-mono-data border px-2 py-0.5 text-[10px] font-bold uppercase ${statusBadge}`}
-                            >
-                              {b.status}
-                            </span>
-                            {b.partnerBookingRef && (
-                              <span className="font-mono-data border border-[#E5DDD0] bg-[#FAF7F2] px-2 py-0.5 text-[10px] text-[#5A544C]">
-                                Partner Ref: {b.partnerBookingRef}
-                              </span>
-                            )}
                           </div>
-                          <h2 className="font-serif-display text-2xl text-[#141312]">
-                            {b.experience.title}
-                          </h2>
+                          <h2 className="font-serif-display text-2xl text-[#141312]">{b.experience.title}</h2>
                           <p className="text-xs text-[#5A544C]">
-                            {b.partner.name} · {b.slot?.slotLabel || "Selected Slot"} ·{" "}
+                            {b.partner.name} · {b.slot?.slotLabel || "Selected slot"} ·{" "}
                             <strong className="font-mono-data text-[#141312]">
                               {b.quantity} {b.quantity === 1 ? "guest" : "guests"}
                             </strong>
@@ -354,141 +306,89 @@ export default function BookingsPage() {
                       </div>
 
                       <div className="text-left md:text-right">
-                        <p className="font-mono-data text-2xl font-bold text-[#141312]">
-                          {formatInr(b.totalPaidInr)}
-                        </p>
+                        <p className="font-mono-data text-2xl font-bold text-[#141312]">{formatInr(b.totalPaidInr)}</p>
                         <p className="font-mono-data text-[11px] text-[#5A544C]">
                           {new Date(b.createdAt).toLocaleString("en-IN", {
                             day: "2-digit",
                             month: "short",
                             hour: "2-digit",
                             minute: "2-digit",
+                            timeZone: "Asia/Kolkata",
                           })}
                         </p>
                       </div>
                     </div>
 
-                    {/* Financial, Gateway & Passport Grid */}
-                    <div className="grid grid-cols-2 gap-3 border-y border-[#E5DDD0] bg-[#FAF7F2]/60 p-3.5 sm:grid-cols-4 text-xs">
+                    <div className="grid grid-cols-2 gap-3 border-y border-[#E5DDD0] bg-[#FAF7F2]/60 p-3.5 text-xs sm:grid-cols-3">
                       <div>
-                        <span className="text-[11px] text-[#5A544C] block">Gateway Record</span>
-                        <span className="font-mono-data font-semibold text-[#141312] inline-flex items-center gap-1">
+                        <span className="block text-[11px] text-[#5A544C]">Payment</span>
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#141312]">
                           <CreditCard className="h-3 w-3 text-[#D94E28]" />
-                          {payment?.gateway ?? "SANDBOX"} ({payment?.status ?? "PENDING"})
+                          {payment?.status === "CAPTURED"
+                            ? "Paid"
+                            : b.totalPaidInr === 0 && b.status === "CONFIRMED"
+                              ? "Covered by Passport points"
+                              : "Not paid"}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[11px] text-[#5A544C] block">
-                          Platform Commission
-                        </span>
-                        <span className="font-mono-data font-semibold text-[#141312]">
-                          {formatInr(b.commissionInr)} (Net {formatInr(b.netPartnerPayoutInr)})
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-[#5A544C] block">Passport Used</span>
-                        <span className="font-mono-data font-semibold text-[#C98A2C]">
+                        <span className="block text-[11px] text-[#5A544C]">Passport points used</span>
+                        <span className="font-semibold text-[#C98A2C]">
                           {b.passportPointsRedeemed > 0
                             ? `−${b.passportPointsRedeemed} pts (${formatInr(b.passportDiscountInr)})`
-                            : "0 pts redeemed"}
+                            : "None"}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[11px] text-[#5A544C] block">
-                          Savings &amp; Fee
-                        </span>
-                        <span className="font-mono-data font-semibold text-[#236B4E]">
+                        <span className="block text-[11px] text-[#5A544C]">Fees &amp; savings</span>
+                        <span className="font-semibold text-[#236B4E]">
                           Fee {formatInr(b.convenienceFeeInr)} · Saved {formatInr(b.discountInr)}
                         </span>
                       </div>
                     </div>
 
-                    {/* Refund Record Display */}
-                    {refund && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 border border-[#D94E28]/30 bg-[#D94E28]/5 px-4 py-2.5 text-xs">
-                        <span className="font-semibold text-[#B93D1B]">
-                          Refund {refund.status}: {formatInr(refund.amountInr)} returned to original
-                          source
-                        </span>
-                        <span className="font-mono-data text-[#5A544C]">
-                          Reason: {refund.reason}
-                        </span>
-                      </div>
+                    {b.status === "CONFIRMED" && (
+                      <p className="flex items-center gap-2 text-xs font-medium text-[#236B4E]">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Show code <strong className="font-mono-data">{b.freezmeBookingCode}</strong> at check-in. All sales are final.
+                      </p>
                     )}
 
-                    {/* Action Controls */}
-                    {(b.status === "HOLD_RESERVED" || b.status === "CONFIRMED") && (
+                    {b.status === "HOLD_RESERVED" && (
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        {b.status === "HOLD_RESERVED" ? (
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-3">
+                          {holdLive ? (
                             <button
                               type="button"
                               disabled={actionId === b.id}
-                              onClick={() => void handleConfirmHold(b.id)}
-                              className="inline-flex items-center gap-1.5 bg-[#D94E28] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#B93D1B]"
+                              onClick={() => void handlePay(b.id)}
+                              className="inline-flex items-center gap-1.5 bg-[#D94E28] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#B93D1B] disabled:opacity-60"
                             >
-                              {actionId === b.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                              )}
-                              Confirm &amp; Pay Hold
+                              {actionId === b.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                              Complete payment
                             </button>
-                            <span className="inline-flex items-center gap-1 font-mono-data text-[11px] text-[#916014]">
-                              <Timer className="h-3.5 w-3.5" />
-                              Hold expires{" "}
-                              {new Date(b.holdExpiresAt).toLocaleTimeString("en-IN", {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-[#236B4E] font-medium">
-                            {b.experience.cancellationPolicy}
+                          ) : (
+                            <span className="text-xs font-medium text-[#916014]">This hold has expired. Pick the slot again.</span>
+                          )}
+                          <span className="font-mono-data inline-flex items-center gap-1 text-[11px] text-[#916014]">
+                            <Timer className="h-3.5 w-3.5" />
+                            Hold expires{" "}
+                            {new Date(b.holdExpiresAt).toLocaleTimeString("en-IN", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              timeZone: "Asia/Kolkata",
+                            })}
                           </span>
-                        )}
-
-                        {confirmCancelId === b.id ? (
-                          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                            <input
-                              type="text"
-                              value={cancelReasonById[b.id] ?? "Change of weekend plans"}
-                              onChange={(e) =>
-                                setCancelReasonById((prev) => ({
-                                  ...prev,
-                                  [b.id]: e.target.value,
-                                }))
-                              }
-                              placeholder="Cancellation reason"
-                              className="border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-1.5 text-xs text-[#141312]"
-                            />
-                            <button
-                              type="button"
-                              disabled={actionId === b.id}
-                              onClick={() => void handleCancelRefund(b.id)}
-                              className="bg-[#B93D1B] px-3.5 py-1.5 text-xs font-semibold text-white"
-                            >
-                              {actionId === b.id ? "Processing..." : "Confirm Refund"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmCancelId(null)}
-                              className="border border-[#E5DDD0] px-3 py-1.5 text-xs text-[#5A544C]"
-                            >
-                              Keep
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmCancelId(b.id)}
-                            className="inline-flex items-center gap-1.5 border border-[#E5DDD0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5A544C] transition hover:border-[#B93D1B] hover:text-[#B93D1B]"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Cancel &amp; Request Refund
-                          </button>
-                        )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={actionId === b.id}
+                          onClick={() => void handleRelease(b.id)}
+                          className="inline-flex items-center gap-1.5 border border-[#E5DDD0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5A544C] transition hover:border-[#141312] hover:text-[#141312] disabled:opacity-60"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          Release hold
+                        </button>
                       </div>
                     )}
                   </article>

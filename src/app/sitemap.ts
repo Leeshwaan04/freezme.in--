@@ -28,23 +28,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
-      url: `${siteUrl}/compare-fees`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-    {
       url: `${siteUrl}/plans`,
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.9,
     },
-    {
-      url: `${siteUrl}/architecture`,
+    ...["/terms", "/privacy", "/refund-policy"].map((path) => ({
+      url: `${siteUrl}${path}`,
       lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.5,
-    },
+      changeFrequency: "monthly" as const,
+      priority: 0.3,
+    })),
   ];
 
   const guideEntries: MetadataRoute.Sitemap = MUMBAI_GUIDES.map((g) => ({

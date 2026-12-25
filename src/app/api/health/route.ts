@@ -1,22 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { isDodoLiveConfigured } from "@/lib/payments/dodo";
-import { isRazorpayLiveConfigured } from "@/lib/payments/razorpay";
+import { getPaymentGatewayMode } from "@/lib/security/mode";
+import { verifiedPartnerWhere } from "@/lib/partners/verified";
 
 export async function GET() {
   try {
     await prisma.$queryRaw`SELECT 1`;
     const [catalogCount, liveSlotCount, openTableCount] = await Promise.all([
       prisma.experienceCatalog.count(),
-      prisma.liveInventorySlot.count({ where: { expiresAt: { gt: new Date() } } }),
+      prisma.liveInventorySlot.count({
+        where: { expiresAt: { gt: new Date() }, startsAt: { gt: new Date() }, partner: verifiedPartnerWhere },
+      }),
       prisma.groupPlan.count({ where: { isOpenMeetup: true } }),
     ]);
 
-    const paymentGateway = isDodoLiveConfigured()
-      ? "dodo-live"
-      : isRazorpayLiveConfigured()
-        ? "razorpay-live"
-        : "sandbox-sim";
+    const paymentGateway = getPaymentGatewayMode();
 
     return NextResponse.json({
       status: "ok",

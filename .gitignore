@@ -13,3 +13,7 @@ test-results/
 playwright-report/
 .vercel
 .env*
+
+# production data backups (contain real customer data)
+scripts/backups/
+.env.prod*

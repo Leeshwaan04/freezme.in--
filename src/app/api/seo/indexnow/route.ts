@@ -19,7 +19,7 @@ export async function POST() {
     const paths = [
       "/",
       "/mumbai",
-      "/compare-fees",
+      "/itineraries",
       "/plans",
       ...MUMBAI_GUIDES.map((g) => `/mumbai/${g.slug}`),
       ...experiences.map((e) => `/experiences/${e.slug}`),

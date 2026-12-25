@@ -1,17 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import crypto from "crypto";
 import { getCurrentUser } from "@/lib/auth";
-import { verifyRazorpayPaymentSignature } from "@/lib/payments/razorpay";
 import { getDodoCheckoutSession, getDodoPayment, isDodoLiveConfigured } from "@/lib/payments/dodo";
 import { activatePassportPro } from "@/lib/payments/passport-pro";
 import { recordAnalyticsEvent } from "@/lib/analytics/track";
-import { isSandboxPaymentAllowed } from "@/lib/security/mode";
+import { isE2ETestMode } from "@/lib/security/mode";
 
 const upgradeSchema = z.object({
   plan: z.literal("QUARTERLY_299").default("QUARTERLY_299"),
-  razorpayOrderId: z.string().optional(),
-  razorpayPaymentId: z.string().optional(),
-  razorpaySignature: z.string().optional(),
   dodoSessionId: z.string().optional(),
   dodoPaymentId: z.string().optional(),
 });
@@ -29,58 +26,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid upgrade payload." }, { status: 400 });
     }
 
-    const sandboxAllowed = isSandboxPaymentAllowed();
-
-    if (parsed.data.dodoPaymentId || parsed.data.dodoSessionId || isDodoLiveConfigured()) {
-      if (!sandboxAllowed || parsed.data.dodoPaymentId || parsed.data.dodoSessionId) {
-        let paymentId = parsed.data.dodoPaymentId;
-        if (!paymentId && parsed.data.dodoSessionId) {
-          const session = await getDodoCheckoutSession(parsed.data.dodoSessionId);
-          paymentId = session.payment_id ?? undefined;
-        }
-        if (!paymentId) {
-          return NextResponse.json(
-            { error: "Verified Dodo payment is required to activate Passport Pro." },
-            { status: 402 }
-          );
-        }
-        const payment = await getDodoPayment(paymentId);
-        if (
-          payment.status !== "succeeded" ||
-          payment.currency !== "INR" ||
-          payment.total_amount < 29900
-        ) {
-          return NextResponse.json(
-            { error: "Dodo payment could not be verified for ₹299 Passport Pro." },
-            { status: 402 }
-          );
-        }
-        if (payment.metadata?.userId && payment.metadata.userId !== user.id) {
-          return NextResponse.json({ error: "Payment belongs to another account." }, { status: 403 });
-        }
+    let paymentRef: string;
+    if (isDodoLiveConfigured()) {
+      let paymentId = parsed.data.dodoPaymentId;
+      if (!paymentId && parsed.data.dodoSessionId) {
+        const session = await getDodoCheckoutSession(parsed.data.dodoSessionId);
+        paymentId = session.payment_id ?? undefined;
       }
-    } else if (!sandboxAllowed || parsed.data.razorpayPaymentId) {
-      if (
-        !parsed.data.razorpayOrderId ||
-        !parsed.data.razorpayPaymentId ||
-        !parsed.data.razorpaySignature
-      ) {
+      if (!paymentId) {
         return NextResponse.json(
-          { error: "Verified payment is required to activate Passport Pro." },
+          { error: "A completed payment is required to activate Passport Pro." },
           { status: 402 }
         );
       }
-      const valid = verifyRazorpayPaymentSignature({
-        orderId: parsed.data.razorpayOrderId,
-        paymentId: parsed.data.razorpayPaymentId,
-        signature: parsed.data.razorpaySignature,
-      });
-      if (!valid) {
-        return NextResponse.json({ error: "Invalid Razorpay payment signature." }, { status: 400 });
+      const payment = await getDodoPayment(paymentId);
+      if (payment.status !== "succeeded" || payment.currency !== "INR" || payment.total_amount < 29900) {
+        return NextResponse.json({ error: "Payment could not be verified for ₹299 Passport Pro." }, { status: 402 });
       }
+      if (payment.metadata?.type !== "PASSPORT_PRO" || payment.metadata?.userId !== user.id) {
+        return NextResponse.json({ error: "This payment is not a Passport Pro payment for your account." }, { status: 403 });
+      }
+      paymentRef = payment.payment_id;
+    } else if (isE2ETestMode()) {
+      paymentRef = `e2e_${crypto.randomBytes(6).toString("hex")}`;
+    } else {
+      return NextResponse.json({ error: "Online payments are temporarily unavailable." }, { status: 503 });
     }
 
-    const pro = await activatePassportPro(user.id);
+    const pro = await activatePassportPro(user.id, paymentRef);
     void recordAnalyticsEvent({
       eventName: "PASSPORT_PRO_UPGRADED",
       path: "/api/passport/upgrade",
@@ -90,7 +63,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ...pro,
       message: pro.alreadyPro
-        ? "Passport Pro membership extended for 90 days."
+        ? "Passport Pro membership is active."
         : "Passport Pro activated! +250 bonus pts & ₹0 convenience fees unlocked.",
     });
   } catch (error) {

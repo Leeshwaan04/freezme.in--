@@ -20,6 +20,7 @@ const createInventorySchema = z.discriminatedUnion("mode", [
     moodTags: z.array(z.string()).min(1),
     indicativePriceInr: z.number().int().min(150).max(50000),
     slotLabel: z.string().min(3).max(80),
+    startsAt: z.string().datetime(),
     availableUnits: z.number().int().min(1).max(200),
     seatSummary: z.string().max(120).optional(),
   }),
@@ -27,12 +28,40 @@ const createInventorySchema = z.discriminatedUnion("mode", [
     mode: z.literal("ADD_SLOT"),
     experienceId: z.string().min(1),
     slotLabel: z.string().min(3).max(80),
+    startsAt: z.string().datetime(),
     basePriceInr: z.number().int().min(100).max(50000),
     availableUnits: z.number().int().min(1).max(200),
     offerLabel: z.string().max(80).optional(),
     seatSummary: z.string().max(120).optional(),
   }),
 ]);
+
+type PortalUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
+
+/** Partners only ever see and edit their own venue; admins fall back to the shared direct-merchant desk. */
+async function resolvePortalPartner(user: PortalUser) {
+  if (user.role === "PARTNER") {
+    if (!user.partnerId) return null;
+    return prisma.partnerIntegration.findUnique({ where: { id: user.partnerId } });
+  }
+  return prisma.partnerIntegration.findUnique({ where: { code: "direct-merchant" } });
+}
+
+function parseSlotWindow(startsAtIso: string) {
+  const startsAt = new Date(startsAtIso);
+  const now = Date.now();
+  if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < now + 30 * 60 * 1000) {
+    return { error: "Slot start time must be at least 30 minutes from now." as const };
+  }
+  if (startsAt.getTime() > now + 180 * 24 * 60 * 60 * 1000) {
+    return { error: "Slot start time must be within the next 180 days." as const };
+  }
+  return {
+    startsAt,
+    endsAt: new Date(startsAt.getTime() + 120 * 60 * 1000),
+    expiresAt: startsAt,
+  };
+}
 
 export async function GET() {
   try {
@@ -47,9 +76,7 @@ export async function GET() {
       );
     }
 
-    const directPartner = await prisma.partnerIntegration.findUnique({
-      where: { code: "direct-merchant" },
-    });
+    const directPartner = await resolvePortalPartner(user);
     if (!directPartner) {
       return NextResponse.json({ experiences: [], bookings: [], stats: null });
     }
@@ -102,7 +129,7 @@ export async function POST(req: Request) {
     const user = await getCurrentUser();
     if (!user || (user.role !== "PARTNER" && user.role !== "ADMIN")) {
       return NextResponse.json(
-        { error: "Partner or Admin role required. Use Demo Partner Login to manage inventory." },
+        { error: "Partner or Admin role required to manage inventory." },
         { status: 403 }
       );
     }
@@ -116,30 +143,37 @@ export async function POST(req: Request) {
       );
     }
 
-    const directPartner = await prisma.partnerIntegration.findUnique({
-      where: { code: "direct-merchant" },
-    });
+    const directPartner = await resolvePortalPartner(user);
     if (!directPartner) {
-      return NextResponse.json({ error: "Direct merchant partner not configured." }, { status: 500 });
+      return NextResponse.json({ error: "Your account isn't linked to a venue yet. Contact Freezme support." }, { status: 403 });
     }
 
-    const startsAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
-    const endsAt = new Date(startsAt.getTime() + 120 * 60 * 1000);
-    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+    const window = parseSlotWindow(parsed.data.startsAt);
+    if ("error" in window) {
+      return NextResponse.json({ error: window.error }, { status: 400 });
+    }
+    const { startsAt, endsAt, expiresAt } = window;
 
     if (parsed.data.mode === "ADD_SLOT") {
+      const owned = await prisma.experienceCatalog.findFirst({
+        where: { id: parsed.data.experienceId, primaryPartnerId: directPartner.id },
+        select: { id: true },
+      });
+      if (!owned) {
+        return NextResponse.json({ error: "You can only add slots to your own listings." }, { status: 403 });
+      }
       const slot = await prisma.liveInventorySlot.create({
         data: {
           experienceId: parsed.data.experienceId,
           partnerId: directPartner.id,
-          supplierDisplayName: "Direct Merchant Portal",
+          supplierDisplayName: directPartner.name,
           supplierProductRef: `DIR-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
           slotLabel: parsed.data.slotLabel,
           startsAt,
           endsAt,
           basePriceInr: parsed.data.basePriceInr,
           convenienceFeeInr: 0,
-          offerLabel: parsed.data.offerLabel || "Direct Merchant Zero Fee",
+          offerLabel: parsed.data.offerLabel?.trim() || null,
           discountInr: 0,
           finalPriceInr: parsed.data.basePriceInr,
           availableUnits: parsed.data.availableUnits,
@@ -199,23 +233,23 @@ export async function POST(req: Request) {
         minGroupSize: 1,
         maxGroupSize: 8,
         bookingMethod: "UNIFIED_CHECKOUT",
-        cancellationPolicy: "Free cancellation up to 6 hours before experience.",
-        refundableUntilHours: 6,
-        rating: 4.8,
-        reviewCount: 1,
+        cancellationPolicy: "All sales are final.",
+        refundableUntilHours: 0,
+        rating: 0,
+        reviewCount: 0,
         primaryPartnerId: directPartner.id,
         externalSupplierRef: `MER-${suffix}`,
         liveSlots: {
           create: {
             partnerId: directPartner.id,
-            supplierDisplayName: "Direct Merchant Portal",
+            supplierDisplayName: directPartner.name,
             supplierProductRef: `DIR-${suffix}`,
             slotLabel: parsed.data.slotLabel,
             startsAt,
             endsAt,
             basePriceInr: parsed.data.indicativePriceInr,
             convenienceFeeInr: 0,
-            offerLabel: "Direct Merchant Zero Fee",
+            offerLabel: null,
             discountInr: 0,
             finalPriceInr: parsed.data.indicativePriceInr,
             availableUnits: parsed.data.availableUnits,
@@ -229,7 +263,7 @@ export async function POST(req: Request) {
     });
 
     await freezmeCache.del("discover:");
-    void submitUrlsToIndexNow([`/experiences/${created.slug}`, "/mumbai", "/compare-fees"]);
+    void submitUrlsToIndexNow([`/experiences/${created.slug}`, "/mumbai"]);
     return NextResponse.json({ experience: created }, { status: 201 });
   } catch (error) {
     console.error("Business POST failed:", error);

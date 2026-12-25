@@ -29,9 +29,8 @@ const NEIGHBORHOODS = [
 const MOODS = ["date-night", "fun-with-friends", "relax-unwind", "adventure"];
 
 export default function BusinessPortalPage() {
-  const { user, loginWithDemo } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const [data, setData] = useState<BusinessInventoryResponse | null>(null);
-  const [switchingRole, setSwitchingRole] = useState(false);
 
   // Tab between NEW_EXPERIENCE and ADD_SLOT
   const [formMode, setFormMode] = useState<"NEW_EXPERIENCE" | "ADD_SLOT">("NEW_EXPERIENCE");
@@ -40,29 +39,27 @@ export default function BusinessPortalPage() {
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   // New Experience fields
-  const [title, setTitle] = useState("Bandra Sunset Acoustic Tasting");
-  const [subtitle, setSubtitle] = useState(
-    "Candlelit verandah small plates with indie acoustic guitar set"
-  );
-  const [description, setDescription] = useState(
-    "Intimate 2-hour curated Mumbai tasting experience hosted directly by our Bandra culinary team with zero platform convenience fees."
-  );
+  const [title, setTitle] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [description, setDescription] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("DINING");
-  const [subcategory, setSubcategory] = useState("Acoustic Tasting");
+  const [subcategory, setSubcategory] = useState("");
   const [neighborhood, setNeighborhood] = useState("Bandra West");
   const [moodTags, setMoodTags] = useState<string[]>(["date-night", "relax-unwind"]);
-  const [indicativePriceInr, setIndicativePriceInr] = useState(950);
-  const [newSlotLabel, setNewSlotLabel] = useState("Sat • 7:30 PM Veranda Set");
-  const [newUnits, setNewUnits] = useState(12);
-  const [newSeatSummary, setNewSeatSummary] = useState("Veranda Courtyard Table");
+  const [indicativePriceInr, setIndicativePriceInr] = useState(500);
+  const [newSlotLabel, setNewSlotLabel] = useState("");
+  const [newStartsAt, setNewStartsAt] = useState("");
+  const [newUnits, setNewUnits] = useState(10);
+  const [newSeatSummary, setNewSeatSummary] = useState("");
 
   // Add Slot fields
   const [selectedExpId, setSelectedExpId] = useState("");
-  const [addSlotLabel, setAddSlotLabel] = useState("Sun • 6:30 PM Golden Hour");
-  const [addBasePrice, setAddBasePrice] = useState(699);
-  const [addUnits, setAddUnits] = useState(16);
-  const [addOfferLabel, setAddOfferLabel] = useState("Direct Merchant Zero Fee");
-  const [addSeatSummary, setAddSeatSummary] = useState("Front Acoustic Row");
+  const [addSlotLabel, setAddSlotLabel] = useState("");
+  const [addStartsAt, setAddStartsAt] = useState("");
+  const [addBasePrice, setAddBasePrice] = useState(500);
+  const [addUnits, setAddUnits] = useState(10);
+  const [addOfferLabel, setAddOfferLabel] = useState("");
+  const [addSeatSummary, setAddSeatSummary] = useState("");
 
   // Public B2B Venue Lead Inquiry Form
   const [leadVenueName, setLeadVenueName] = useState("");
@@ -123,20 +120,24 @@ export default function BusinessPortalPage() {
     };
   }, [canManage, user?.id]);
 
-  async function handleSwitchPartner() {
-    setSwitchingRole(true);
-    await loginWithDemo("PARTNER");
-    setSwitchingRole(false);
-  }
-
   function toggleMood(m: string) {
     setMoodTags((prev) =>
       prev.includes(m) ? (prev.length === 1 ? prev : prev.filter((x) => x !== m)) : [...prev, m]
     );
   }
 
+  function toIso(localValue: string): string {
+    const d = new Date(localValue);
+    return Number.isNaN(d.getTime()) ? "" : d.toISOString();
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const chosen = formMode === "NEW_EXPERIENCE" ? newStartsAt : addStartsAt;
+    if (!chosen) {
+      setFeedback({ ok: false, text: "Choose the date and time this slot takes place." });
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -153,17 +154,19 @@ export default function BusinessPortalPage() {
               moodTags,
               indicativePriceInr,
               slotLabel: newSlotLabel,
+              startsAt: toIso(newStartsAt),
               availableUnits: newUnits,
-              seatSummary: newSeatSummary,
+              seatSummary: newSeatSummary || undefined,
             }
           : {
               mode: "ADD_SLOT",
               experienceId: selectedExpId || data?.experiences[0]?.id,
               slotLabel: addSlotLabel,
+              startsAt: toIso(addStartsAt),
               basePriceInr: addBasePrice,
               availableUnits: addUnits,
-              offerLabel: addOfferLabel,
-              seatSummary: addSeatSummary,
+              offerLabel: addOfferLabel || undefined,
+              seatSummary: addSeatSummary || undefined,
             };
 
       const res = await fetch("/api/business/inventory", {
@@ -246,13 +249,13 @@ export default function BusinessPortalPage() {
       <div className="flex flex-col gap-4 border-b border-[#E5DDD0] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
           <span className="font-mono-data inline-block border border-[#E5DDD0] bg-white px-2.5 py-1 text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-            Freezme Business · Stage 1 Direct Merchant Supply
+            Freezme for venues
           </span>
           <h1 className="font-serif-display text-4xl sm:text-5xl text-[#141312]">
             Merchant Partner Portal
           </h1>
           <p className="text-sm text-[#5A544C]">
-            Publish Mumbai catalog listings, manage zero-fee direct live slots, and track net
+            Publish Mumbai catalog listings, manage your live slots, and track net
             settlements ({data?.partner ? `${data.partner.commissionBps / 100}% platform fee` : "T+2 payout"}).
           </p>
         </div>
@@ -260,16 +263,11 @@ export default function BusinessPortalPage() {
         {!canManage && (
           <button
             type="button"
-            disabled={switchingRole}
-            onClick={() => void handleSwitchPartner()}
+            onClick={openAuthModal}
             className="inline-flex items-center gap-2 bg-[#1A2130] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#D94E28]"
           >
-            {switchingRole ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Store className="h-4 w-4 text-[#C98A2C]" />
-            )}
-            Switch to Demo Merchant Partner (Rhea)
+            <Store className="h-4 w-4 text-[#C98A2C]" />
+            {user ? "Switch account" : "Venue partner sign in"}
           </button>
         )}
       </div>
@@ -410,23 +408,17 @@ export default function BusinessPortalPage() {
                 Partner or Admin Authentication Required
               </h2>
               <p className="text-xs leading-relaxed text-[#5A544C]">
-                Already an onboarded merchant? Sign in as a Partner (or use{" "}
-                <strong>Demo Merchant Partner (Rhea)</strong> in sandbox mode) to manage live slots
-                and settlements.
+                Already an onboarded venue partner? Sign in with your registered email to manage live
+                slots and settlements.
               </p>
             </div>
             <button
               type="button"
-              disabled={switchingRole}
-              onClick={() => void handleSwitchPartner()}
-              className="inline-flex items-center gap-2 bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] disabled:opacity-60"
+              onClick={openAuthModal}
+              className="inline-flex items-center gap-2 bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28]"
             >
-              {switchingRole ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Store className="h-3.5 w-3.5 text-[#C98A2C]" />
-              )}
-              Switch to Rhea (1-Click Partner)
+              <Store className="h-3.5 w-3.5 text-[#C98A2C]" />
+              {user ? "Switch account" : "Partner sign in"}
             </button>
           </div>
         </div>
@@ -633,6 +625,19 @@ export default function BusinessPortalPage() {
                       required
                       value={newSlotLabel}
                       onChange={(e) => setNewSlotLabel(e.target.value)}
+                      placeholder="e.g. Sat • 7:30 PM Veranda Set"
+                      className="w-full border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-xs text-[#141312]"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-semibold text-[#5A544C] mb-1">
+                      Slot starts (date &amp; time, IST)
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={newStartsAt}
+                      onChange={(e) => setNewStartsAt(e.target.value)}
                       className="w-full border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-xs text-[#141312]"
                     />
                   </div>
@@ -689,6 +694,19 @@ export default function BusinessPortalPage() {
                     required
                     value={addSlotLabel}
                     onChange={(e) => setAddSlotLabel(e.target.value)}
+                    placeholder="e.g. Sun • 6:30 PM Golden Hour"
+                    className="w-full border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm text-[#141312]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#5A544C] mb-1">
+                    Slot starts (date &amp; time, IST)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={addStartsAt}
+                    onChange={(e) => setAddStartsAt(e.target.value)}
                     className="w-full border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-sm text-[#141312]"
                   />
                 </div>
@@ -780,9 +798,9 @@ export default function BusinessPortalPage() {
           <div className="border border-[#E5DDD0] bg-white p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[#E5DDD0] pb-3">
               <h2 className="font-serif-display text-2xl text-[#141312]">
-                Direct Merchant Inventory ({data?.experiences.length ?? 0})
+                Your bookable experiences ({data?.experiences.length ?? 0})
               </h2>
-              <span className="font-mono-data text-xs text-[#5A544C]">Zero Convenience Fee</span>
+              <span className="font-mono-data text-xs text-[#5A544C]">No booking fee for guests</span>
             </div>
 
             {loading ? (
@@ -813,7 +831,7 @@ export default function BusinessPortalPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          const snippet = `<a href="https://freezme.in/experiences/${exp.slug}" target="_blank" rel="noopener">Book Zero-Fee Slots for ${exp.title} on Freezme Mumbai</a>`;
+                          const snippet = `<a href="https://freezme.in/experiences/${exp.slug}" target="_blank" rel="noopener">Book ${exp.title} on Freezme Mumbai</a>`;
                           void navigator.clipboard?.writeText(snippet).then(() => {
                             setCopiedBadgeSlug(exp.slug);
                             setTimeout(() => setCopiedBadgeSlug(null), 2000);
@@ -870,7 +888,7 @@ export default function BusinessPortalPage() {
           <div className="border border-[#E5DDD0] bg-white p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[#E5DDD0] pb-3">
               <h2 className="font-serif-display text-2xl text-[#141312]">
-                Recent Direct Merchant Bookings
+                Recent bookings
               </h2>
               <IndianRupee className="h-4 w-4 text-[#236B4E]" />
             </div>
@@ -910,8 +928,8 @@ export default function BusinessPortalPage() {
               </div>
             ) : (
               <p className="text-xs text-[#5A544C]">
-                No direct merchant bookings yet. Book any Direct Merchant slot on Discover to see
-                instant settlement accounting here!
+                No bookings yet. When a guest books one of your slots, it shows up here with the
+                amount you&apos;ll receive.
               </p>
             )}
           </div>

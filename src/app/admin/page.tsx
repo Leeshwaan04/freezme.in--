@@ -19,9 +19,8 @@ import { useAuth } from "@/components/AuthProvider";
 import { formatInr, type AdminOverviewResponse, type AdminPartnerItem } from "@/lib/client-types";
 
 export default function AdminConsolePage() {
-  const { user, loginWithDemo } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
-  const [switchingAdmin, setSwitchingAdmin] = useState(false);
   const [togglingPartnerId, setTogglingPartnerId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -73,12 +72,6 @@ export default function AdminConsolePage() {
       controller.abort();
     };
   }, [isAdmin, user?.id]);
-
-  async function handleSwitchAdmin() {
-    setSwitchingAdmin(true);
-    await loginWithDemo("ADMIN");
-    setSwitchingAdmin(false);
-  }
 
   async function handleTogglePartner(partner: AdminPartnerItem) {
     const nextStatus = partner.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
@@ -151,27 +144,10 @@ export default function AdminConsolePage() {
             Admin &amp; Partner Integration Console
           </h1>
           <p className="text-sm text-[#5A544C]">
-            Monitor the 3-Tier Data Architecture, toggle live{" "}
-            <span className="font-mono-data">MarketplacePartner</span> adapters, manage coupons, and
-            inspect 30-day validation telemetry.
+            Monitor partners, pause or resume venues, review coupons and track lead and booking funnels.
           </p>
         </div>
 
-        {!isAdmin && (
-          <button
-            type="button"
-            disabled={switchingAdmin}
-            onClick={() => void handleSwitchAdmin()}
-            className="inline-flex items-center gap-2 bg-[#1A2130] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#D94E28]"
-          >
-            {switchingAdmin ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ShieldCheck className="h-4 w-4 text-[#236B4E]" />
-            )}
-            Switch to Demo Admin
-          </button>
-        )}
       </div>
 
       {!isAdmin ? (
@@ -186,19 +162,20 @@ export default function AdminConsolePage() {
               restricted to Admin accounts.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={switchingAdmin}
-            onClick={() => void handleSwitchAdmin()}
-            className="inline-flex items-center gap-2 bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] disabled:opacity-60"
-          >
-            {switchingAdmin ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
+          {user ? (
+            <p className="text-xs font-medium text-[#5A544C]">
+              Signed in as <strong>{user.email}</strong>, which doesn&apos;t have admin access.
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={openAuthModal}
+              className="inline-flex items-center gap-2 bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28]"
+            >
               <ShieldCheck className="h-3.5 w-3.5 text-[#236B4E]" />
-            )}
-            Demo Admin Login
-          </button>
+              Sign in
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -253,7 +230,7 @@ export default function AdminConsolePage() {
             {data?.tiers.transactionCount ?? "—"}
           </p>
           <p className="text-xs text-[#5A544C]">
-            Immutable booking, hold, payment &amp; refund ledger entries
+            Booking, hold and payment ledger entries
           </p>
         </div>
       </section>

@@ -44,11 +44,11 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://freezme.in"
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Freezme — Your life. More experiences. | Mumbai Experience OS",
+    default: "Freezme — Plan & book your Mumbai evening out",
     template: "%s | Freezme Mumbai",
   },
   description:
-    "Discover, plan, and book curated Mumbai experiences. AI Experience Concierge, live supplier fee comparisons, solo-friendly Open Social Tables, and Freezme Passport rewards.",
+    "Discover, plan, and book curated Mumbai experiences. AI Experience Concierge, group plans with friends, solo-friendly Open Social Tables, and Freezme Passport rewards.",
   keywords: [
     "things to do in mumbai",
     "mumbai experiences",
@@ -68,13 +68,13 @@ export const metadata: Metadata = {
     siteName: "Freezme",
     title: "Freezme — Discover, Plan & Book Mumbai Experiences",
     description:
-      "Tell Freezme what you're in the mood for. Get a timed Mumbai itinerary, compare live supplier fees, join Open Social Tables, or vote with friends.",
+      "Tell Freezme what you're in the mood for. Get a timed Mumbai itinerary, join Open Social Tables, or vote on plans with friends.",
     images: [
       {
         url: "/images/experiences/rooftop-date.png",
         width: 1200,
         height: 900,
-        alt: "Freezme Mumbai Experience OS — Rooftop dining & curated plans",
+        alt: "Freezme Mumbai — rooftop dining, shows and evening plans you can book",
       },
     ],
   },
@@ -82,7 +82,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Freezme — Your life. More experiences.",
     description:
-      "Intent-first Mumbai experience discovery, Open Social Tables, group voting, and unified checkout.",
+      "Tell Freezme your mood, group and budget and get a Mumbai evening plan with real slots you can book.",
     images: ["/images/experiences/rooftop-date.png"],
   },
   appleWebApp: {
@@ -106,7 +106,7 @@ export default function RootLayout({
     name: "Freezme",
     url: siteUrl,
     description:
-      "AI-powered Mumbai lifestyle and experience discovery OS with live supplier fee comparison and social group plans.",
+      "AI-powered Mumbai experience discovery, weekend itineraries and social group plans.",
     potentialAction: {
       "@type": "SearchAction",
       target: `${siteUrl}/?q={search_term_string}`,

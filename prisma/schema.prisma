@@ -307,6 +307,7 @@ model Booking {
   cancelledAt            DateTime?
   cancellationReason     String?
   guestNotes             String?
+  couponCode             String?
   payments               PaymentTransaction[]
   refunds                RefundRecord[]
   createdAt              DateTime             @default(now())
@@ -320,7 +321,7 @@ model PaymentTransaction {
   id               String        @id @default(cuid())
   bookingId        String
   booking          Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  gateway          String        @default("RAZORPAY_SIM")
+  gateway          String        @default("DODO_LIVE")
   gatewayOrderId   String
   gatewayPaymentId String?
   amountInr        Int

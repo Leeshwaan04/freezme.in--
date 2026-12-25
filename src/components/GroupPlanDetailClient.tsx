@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
@@ -75,7 +75,9 @@ export function GroupPlanDetailClient({
   const [copied, setCopied] = useState(false);
 
   const [customVoterName, setCustomVoterName] = useState<string | null>(null);
-  const voterName = customVoterName ?? user?.name?.split(" ")[0] ?? "Priya";
+  // Never invent a name: a vote or seat must belong to the person who cast it.
+  const voterName = customVoterName ?? user?.name?.split(" ")[0] ?? "";
+  const voterInputRef = useRef<HTMLInputElement | null>(null);
   const [voteComments, setVoteComments] = useState<Record<string, string>>({});
   const [votingItemId, setVotingItemId] = useState<string | null>(null);
   const [locking, setLocking] = useState(false);
@@ -158,7 +160,13 @@ export function GroupPlanDetailClient({
   }
 
   async function handleVote(itemId: string, sentiment: "LOVE" | "UP" | "VETO") {
-    const cleanVoter = voterName.trim() || "Friend";
+    const cleanVoter = voterName.trim();
+    if (cleanVoter.length < 2) {
+      setError("Add your name at the top first, so your friends can see who voted.");
+      voterInputRef.current?.focus();
+      voterInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setVotingItemId(itemId);
     setError(null);
     try {
@@ -491,7 +499,7 @@ export function GroupPlanDetailClient({
             type="text"
             value={joinName}
             onChange={(e) => setJoinName(e.target.value)}
-            placeholder={`Your name (default: ${voterName})`}
+            placeholder={voterName ? `Your name (default: ${voterName})` : "Your name"}
             className="w-full border border-[#E5DDD0] bg-white px-3 py-2 text-xs text-[#141312]"
           />
           <input
@@ -539,33 +547,17 @@ export function GroupPlanDetailClient({
             htmlFor="voter-identity"
             className="text-xs font-bold uppercase tracking-wider text-[#141312]"
           >
-            Voting as friend:
+            Your name:
           </label>
           <input
             id="voter-identity"
+            ref={voterInputRef}
             type="text"
             value={voterName}
             onChange={(e) => setCustomVoterName(e.target.value)}
             placeholder="Enter your name (e.g. Priya)"
             className="border border-[#141312] bg-[#FAF7F2] px-3 py-1.5 text-sm font-semibold text-[#141312]"
           />
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-[#5A544C] mr-1">Quick switch friend:</span>
-          {["Priya", "Aarav", "Nisha", "Kabir"].map((friend) => (
-            <button
-              key={friend}
-              type="button"
-              onClick={() => setCustomVoterName(friend)}
-              className={`border px-2.5 py-1 font-medium transition ${
-                voterName === friend
-                  ? "border-[#D94E28] bg-[#D94E28] text-white"
-                  : "border-[#E5DDD0] bg-[#FAF7F2] text-[#141312] hover:border-[#141312]"
-              }`}
-            >
-              {friend}
-            </button>
-          ))}
         </div>
       </section>
 
@@ -773,7 +765,7 @@ export function GroupPlanDetailClient({
                       className="flex w-full items-center justify-center gap-1.5 bg-[#141312] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#D94E28]"
                     >
                       <Layers className="h-3.5 w-3.5" />
-                      Compare &amp; Book ({plan.partySize}x)
+                      Book for {plan.partySize}
                     </button>
                   </div>
                 </div>
@@ -855,15 +847,19 @@ export function GroupPlanDetailClient({
         }}
       />
 
-      <BookingCheckoutModal
-        offer={checkoutState?.offer ?? null}
-        experience={checkoutState?.experience ?? null}
-        defaultQuantity={checkoutState?.quantity ?? (plan.isOpenMeetup ? 1 : plan.partySize)}
-        onClose={() => setCheckoutState(null)}
-        onConfirmed={() => {
-          void handleStatusChange("BOOKED");
-        }}
-      />
+      {/* Mounted per checkout, so each one starts with the right seat count and a clean slate */}
+      {checkoutState && (
+        <BookingCheckoutModal
+          key={`${checkoutState.offer.slotId}:${checkoutState.quantity}`}
+          offer={checkoutState.offer}
+          experience={checkoutState.experience}
+          defaultQuantity={checkoutState.quantity}
+          onClose={() => setCheckoutState(null)}
+          onConfirmed={() => {
+            void handleStatusChange("BOOKED");
+          }}
+        />
+      )}
     </div>
   );
 }

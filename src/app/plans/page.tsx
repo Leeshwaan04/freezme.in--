@@ -37,7 +37,7 @@ export default function GroupPlansPage() {
   const [targetDateLabel, setTargetDateLabel] = useState("This Friday • 7:30 PM");
   const [partySize, setPartySize] = useState(6);
   const [budgetPerPersonInr, setBudgetPerPersonInr] = useState(1800);
-  const [creatorName, setCreatorName] = useState("Aarav");
+  const [creatorName, setCreatorName] = useState("");
   const [isOpenMeetup, setIsOpenMeetup] = useState(true);
   const [meetupVibe, setMeetupVibe] = useState("Solo-Friendly · Meet New Mumbai Explorers");
   const [neighborhood, setNeighborhood] = useState("Bandra West");

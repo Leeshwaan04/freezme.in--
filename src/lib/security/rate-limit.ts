@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isE2ETestMode } from "@/lib/security/mode";
 
 interface Bucket {
   count: number;
@@ -31,6 +32,10 @@ export function checkRateLimit(params: {
   windowMs: number;
 }): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
   // Allow automated test runners to test rate limiting explicitly via header or run normally
+  // Automated browser tests sign in many times from one IP; the relaxer only works in test mode.
+  if (isE2ETestMode() && process.env.FREEZME_E2E_RELAX_RATE_LIMITS === "true") {
+    return { allowed: true, remaining: params.limit, retryAfterSeconds: 1 };
+  }
   const ip = getClientIp(params.req);
   const key = `${params.routeKey}:${ip}`;
   const now = Date.now();

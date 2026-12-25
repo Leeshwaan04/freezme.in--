@@ -34,7 +34,7 @@ export function LeadMagnetStrip({
           primaryMood: defaultMood,
         }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; emailed?: boolean };
       if (!res.ok) {
         setStatus({ ok: false, text: data.error || "Please enter your name and valid email." });
         return;
@@ -43,7 +43,9 @@ export function LeadMagnetStrip({
       setEmail("");
       setStatus({
         ok: true,
-        text: "Sent! Check your inbox for coupon FREEZME200 (₹200 off) & top Mumbai picks.",
+        text: data.emailed
+          ? "Sent! Check your inbox for coupon FREEZME200 (₹200 off bookings ₹999+) and this weekend's picks."
+          : "You're on the list. Use code FREEZME200 at checkout for ₹200 off bookings ₹999+.",
       });
     } catch {
       setStatus({ ok: false, text: "Network error submitting request." });

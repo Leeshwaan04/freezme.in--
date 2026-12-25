@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Award,
   CheckCircle2,
-  UserCheck,
   Loader2,
   ArrowUpRight,
   ArrowDownRight,
@@ -36,10 +35,9 @@ const NEIGHBORHOOD_OPTIONS = [
 ];
 
 export default function PassportPage() {
-  const { user, loginWithDemo, refreshUser, openAuthModal } = useAuth();
+  const { user, refreshUser, openAuthModal } = useAuth();
   const [data, setData] = useState<PassportResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [switchingDemo, setSwitchingDemo] = useState(false);
 
   // Preference Graph Form State
   const [preferredMoods, setPreferredMoods] = useState<string[]>(["date-night", "fun-with-friends"]);
@@ -61,7 +59,7 @@ export default function PassportPage() {
   const [saveMessage, setSaveMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [upgradingPro, setUpgradingPro] = useState(false);
   const [proMessage, setProMessage] = useState<string | null>(null);
-  const [liveGatewayMode, setLiveGatewayMode] = useState<"dodo-live" | "razorpay-live" | "sandbox-sim">("sandbox-sim");
+  const [liveGatewayMode, setLiveGatewayMode] = useState<"dodo-live" | "e2e-test" | "unavailable">("unavailable");
 
   const loadPassport = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -114,7 +112,7 @@ export default function PassportPage() {
     void syncPassport();
     fetch("/api/health", { cache: "no-store", signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { paymentGateway?: "dodo-live" | "razorpay-live" | "sandbox-sim" } | null) => {
+      .then((d: { paymentGateway?: "dodo-live" | "e2e-test" | "unavailable" } | null) => {
         if (!controller.signal.aborted && d?.paymentGateway) {
           setLiveGatewayMode(d.paymentGateway);
         }
@@ -172,17 +170,14 @@ export default function PassportPage() {
     }
   }
 
-  async function handleDemoLogin() {
-    setSwitchingDemo(true);
-    await loginWithDemo("CONSUMER");
-    await loadPassport();
-    setSwitchingDemo(false);
-  }
-
   async function handleActivatePro() {
     setUpgradingPro(true);
     setProMessage(null);
     try {
+      if (liveGatewayMode === "unavailable") {
+        setProMessage("Online payments are temporarily unavailable. Please try again soon.");
+        return;
+      }
       if (liveGatewayMode === "dodo-live") {
         const res = await fetch("/api/payments/dodo/checkout", {
           method: "POST",
@@ -243,7 +238,7 @@ export default function PassportPage() {
       await refreshUser();
       setSaveMessage({
         ok: true,
-        text: "Preference Graph saved! Discovery ranking on Home now reflects your updated taste.",
+        text: "Taste profile saved! The home page now ranks experiences by your updated taste.",
       });
     } catch {
       setSaveMessage({ ok: false, text: "Network error saving preference profile." });
@@ -268,8 +263,8 @@ export default function PassportPage() {
         </h1>
         <p className="text-sm text-[#5A544C] max-w-2xl">
           Earn 5% Passport points across every Mumbai category — dining, comedy, cinema, sports,
-          activities, and stays — and tune the Preference Graph powering your personalized Discover
-          ranking.
+          activities, and stays — and set your taste profile so the home page shows what you like
+          first.
         </p>
       </div>
 
@@ -283,30 +278,17 @@ export default function PassportPage() {
               Access your Freezme Passport
             </h2>
             <p className="text-sm text-[#5A544C]">
-              Sign in as Demo Consumer Aarav to inspect his 890 Passport points, cross-category
-              ledger, and editable Mumbai Taste Graph.
+              Sign in with a 6-digit email code to see your Passport points, reward history and your
+              editable Mumbai taste profile. New members get +500 welcome points.
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              disabled={switchingDemo}
-              onClick={() => void handleDemoLogin()}
-              className="inline-flex items-center gap-2 bg-[#D94E28] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#B93D1B]"
-            >
-              {switchingDemo ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <UserCheck className="h-4 w-4" />
-              )}
-              1-Click Demo Consumer Login (Aarav)
-            </button>
-            <button
-              type="button"
               onClick={openAuthModal}
               className="border border-[#141312] bg-white px-5 py-3 text-xs font-semibold text-[#141312]"
             >
-              Sign In / Create Passport
+              Sign in with email
             </button>
           </div>
         </div>
@@ -361,13 +343,13 @@ export default function PassportPage() {
                   {data.passportProActive ? "ACTIVE MEMBER" : "FREEZME PASSPORT PRO"}
                 </span>
                 <span className="font-mono-data text-xs font-bold text-[#D94E28]">
-                  ₹299 / 90 days
+                  ₹299 / 90 days · incl. GST
                 </span>
               </div>
               <h2 className="font-serif-display text-2xl sm:text-3xl text-[#141312]">
                 {data.passportProActive
                   ? "Passport Pro is active — ₹0 convenience fees & 2x rewards enabled"
-                  : "Skip convenience fees across BookMyShow, District & direct Mumbai venues"}
+                  : "Skip Freezme convenience fees on every booking"}
               </h2>
               <p className="text-xs text-[#5A544C]">
                 Unlock <strong>₹0 platform convenience fees</strong> on every checkout,{" "}
@@ -420,7 +402,7 @@ export default function PassportPage() {
             <section className="lg:col-span-7 border border-[#E5DDD0] bg-white p-6 space-y-5">
               <div>
                 <p className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-                  Customer Preference Graph
+                  Your taste profile
                 </p>
                 <h2 className="font-serif-display mt-1 text-3xl text-[#141312]">
                   Tune Your Mumbai Taste Signals
@@ -598,7 +580,7 @@ export default function PassportPage() {
                   className="inline-flex items-center gap-2 bg-[#D94E28] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-[#B93D1B] disabled:opacity-60"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  Save Preference Graph
+                  Save taste profile
                 </button>
               </form>
             </section>
@@ -660,7 +642,7 @@ export default function PassportPage() {
 
               <div className="border-t border-[#E5DDD0] pt-3 text-[11px] text-[#5A544C]">
                 Tip: Redeem up to 30% of any experience subtotal ({formatInr(balance)} equivalent)
-                inside the Unified Booking Checkout modal.
+                at checkout.
               </div>
             </section>
           </div>

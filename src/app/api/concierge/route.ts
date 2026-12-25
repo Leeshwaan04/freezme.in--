@@ -15,14 +15,16 @@ const conciergeSchema = z.object({
 
 export async function GET() {
   try {
+    // Curated plans only; generated plans contain visitors' own words and stay private
     const itineraries = await prisma.itinerary.findMany({
+      where: { slug: { not: null } },
       include: {
         stops: {
           include: { experience: true, slot: true },
           orderBy: { stepOrder: "asc" },
         },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: "asc" },
       take: 6,
     });
     return NextResponse.json({ itineraries });

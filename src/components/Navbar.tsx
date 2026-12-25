@@ -6,20 +6,26 @@ import { usePathname } from "next/navigation";
 import { Menu, X, Award, LogOut, UserCircle2, MapPin } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { href: "/", label: "Discover" },
-  { href: "/plans", label: "Social & Plans" },
+  { href: "/itineraries", label: "Itineraries" },
+  { href: "/plans", label: "Group Plans" },
   { href: "/bookings", label: "Bookings" },
   { href: "/passport", label: "Passport" },
-  { href: "/business", label: "Business" },
-  { href: "/admin", label: "Admin" },
-  { href: "/architecture", label: "Blueprint" },
 ];
 
 export function Navbar() {
   const pathname = usePathname();
   const { user, openAuthModal, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const NAV_ITEMS = [
+    ...BASE_NAV_ITEMS,
+    ...(user?.role === "PARTNER" || user?.role === "ADMIN"
+      ? [{ href: "/business", label: "Venue Portal" }]
+      : [{ href: "/business", label: "List Your Venue" }]),
+    ...(user?.role === "ADMIN" ? [{ href: "/admin", label: "Admin" }] : []),
+  ];
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -127,7 +133,7 @@ export function Navbar() {
               onClick={openAuthModal}
               className="border border-[#141312] bg-[#141312] px-3 py-1.5 text-xs font-semibold text-[#FAF7F2] transition hover:bg-[#D94E28] hover:border-[#D94E28] whitespace-nowrap"
             >
-              Sign In / Demo
+              Sign in
             </button>
           )}
 
@@ -149,7 +155,7 @@ export function Navbar() {
           <div className="flex items-center justify-between text-xs text-[#5A544C] pb-2 border-b border-[#E5DDD0]">
             <span className="inline-flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5 text-[#D94E28]" />
-              Mumbai Experience OS
+              Mumbai plans you can book
             </span>
             {user && (
               <span className="font-mono-data text-[#141312]">
@@ -187,7 +193,7 @@ export function Navbar() {
               }}
               className="flex-1 border border-[#141312] bg-[#141312] px-3 py-2 text-xs font-semibold text-white"
             >
-              {user ? "Switch Demo Account" : "Sign In / Demo Login"}
+              {user ? "Account" : "Sign in"}
             </button>
             {user && (
               <button

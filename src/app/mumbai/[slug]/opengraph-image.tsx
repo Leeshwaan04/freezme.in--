@@ -19,7 +19,7 @@ export default async function MumbaiGuideOpenGraphImage({
   const titleText = (guide?.h1 || "Curated Mumbai Experiences").replace(/₹/g, "Rs.");
   const descText = (
     guide?.metaDescription ||
-    "Discover, compare live supplier fees, join Open Tables & book Mumbai outings."
+    "Discover, plan with friends, join Open Tables & book Mumbai outings."
   ).replace(/₹/g, "Rs.");
 
   return new ImageResponse(
@@ -99,7 +99,7 @@ export default async function MumbaiGuideOpenGraphImage({
           }}
         >
           <div style={{ display: "flex", fontSize: "22px", color: "#A9B4C7" }}>
-            AI Experience Concierge | Live Supplier Comparison | Zero Hidden Fees
+            AI Experience Concierge | Group Plans | Passport Rewards
           </div>
           <div
             style={{

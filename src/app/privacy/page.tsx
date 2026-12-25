@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import { LegalPage } from "@/components/LegalPage";
+import { getLegalDetails } from "@/lib/legal";
+
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "What Freezme collects when you plan and book, why, who we share it with, and your choices.",
+  alternates: { canonical: "/privacy" },
+};
+
+export default function PrivacyPage() {
+  const legal = getLegalDetails();
+  return (
+    <LegalPage
+      title="Privacy policy"
+      intro={
+        <p>
+          This explains what {legal.brand} collects when you plan and book with us, why we need it, who we share it with,
+          and how to see, correct or delete it. We process personal data under India&apos;s Digital Personal Data Protection
+          Act, 2023.
+        </p>
+      }
+    >
+      <section>
+        <h2>What we collect</h2>
+        <ul>
+          <li><strong>Account:</strong> your email address and name, and a record of when you signed in.</li>
+          <li><strong>Bookings:</strong> what you booked, when, for how many guests, any notes you add, coupons or points used, and the amount paid.</li>
+          <li><strong>Payments:</strong> the payment status and reference from our payment partner. We don&apos;t receive your full card or UPI details.</li>
+          <li><strong>Plans:</strong> the requests you type into the planner and the plans we build from them, and the names, votes and notes you add to group plans.</li>
+          <li><strong>Taste profile:</strong> the preferences you save in Passport, used to order what you see.</li>
+          <li><strong>Email list:</strong> your name, email and area if you ask us for the weekend dispatch or the ₹200 code.</li>
+          <li><strong>Usage:</strong> which pages and steps are used (for example, a checkout started or completed), to fix problems and improve the site. Our site analytics is cookie-free.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Why we use it</h2>
+        <ul>
+          <li>To sign you in, hold seats, take payment, confirm your booking and send your booking code.</li>
+          <li>To pass your booking to the venue so they can let you in.</li>
+          <li>To build plans from your requests and suggest experiences you&apos;re likely to enjoy.</li>
+          <li>To send the emails you asked for. You can stop marketing emails at any time by writing to us.</li>
+          <li>To prevent fraud and misuse, and to keep records the law requires (for example, tax records of payments).</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Who we share it with</h2>
+        <ul>
+          <li><strong>The venue you booked:</strong> your name, booking code, guest count, slot and any notes, so they can honour the booking.</li>
+          <li><strong>Our payment partner, Dodo Payments:</strong> your name, email and the amount, to process the payment.</li>
+          <li><strong>Our email provider:</strong> your email address, to send sign-in codes, booking confirmations and emails you asked for.</li>
+          <li><strong>Our AI providers (Google Gemini or OpenAI):</strong> the text of your plan request and our list of experiences, to write a plan. Don&apos;t include personal details in plan requests.</li>
+          <li><strong>Hosting and database providers</strong> that run the site on our behalf, and authorities where the law requires it.</li>
+        </ul>
+        <p>We don&apos;t sell your personal data.</p>
+      </section>
+
+      <section>
+        <h2>Cookies</h2>
+        <p>
+          We use a sign-in cookie to keep you signed in and a cookie that remembers which group plans you created, so
+          only you can lock them. We don&apos;t use advertising cookies.
+        </p>
+      </section>
+
+      <section>
+        <h2>How long we keep it</h2>
+        <p>
+          Booking and payment records are kept for as long as tax and accounting law requires (generally 8 years).
+          Other account data is kept while your account is active and deleted or anonymised within 90 days of a
+          deletion request, except where we must keep it.
+        </p>
+      </section>
+
+      <section>
+        <h2>Your choices and rights</h2>
+        <p>
+          You can ask to see the data we hold about you, correct it, delete your account, or withdraw consent to
+          marketing emails. Email <a href={`mailto:${legal.supportEmail}`}>{legal.supportEmail}</a> from the address on
+          your account. If you&apos;re not satisfied with our answer, you can contact our grievance officer below and,
+          under the DPDP Act, the Data Protection Board of India.
+        </p>
+      </section>
+    </LegalPage>
+  );
+}

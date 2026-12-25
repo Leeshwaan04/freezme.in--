@@ -1,3 +1,5 @@
+import { releaseExpiredHolds } from "@/lib/bookings/holds";
+import { verifiedPartnerWhere } from "@/lib/partners/verified";
 import { ExperienceCategory, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { freezmeCache } from "@/lib/cache";
@@ -159,6 +161,7 @@ export async function discoverExperiences(params: DiscoverParams): Promise<{
     }
   }
 
+  await releaseExpiredHolds().catch(() => 0);
   const now = new Date();
   const rows = await prisma.experienceCatalog.findMany({
     where,
@@ -168,6 +171,8 @@ export async function discoverExperiences(params: DiscoverParams): Promise<{
         where: {
           availableUnits: { gt: 0 },
           expiresAt: { gt: now },
+          startsAt: { gt: now },
+          partner: verifiedPartnerWhere,
         },
         include: { partner: true },
         orderBy: { finalPriceInr: "asc" },
@@ -179,9 +184,7 @@ export async function discoverExperiences(params: DiscoverParams): Promise<{
   const mapped: DiscoveredExperience[] = rows
     .map((exp) => {
       const distanceKm = Number(haversineKm(anchorLat, anchorLng, exp.latitude, exp.longitude).toFixed(1));
-      const supplierNames = Array.from(
-        new Set(exp.liveSlots.map((s) => s.supplierDisplayName).concat([exp.primaryPartner.name]))
-      );
+      const supplierNames = Array.from(new Set(exp.liveSlots.map((s) => s.supplierDisplayName)));
       const lowestLive = exp.liveSlots.length > 0 ? exp.liveSlots[0] : null;
 
       let personalizationScore = exp.rating * 10 + (exp.isFeatured ? 5 : 0);
@@ -241,7 +244,7 @@ export async function discoverExperiences(params: DiscoverParams): Promise<{
         rating: exp.rating,
         reviewCount: exp.reviewCount,
         isFeatured: exp.isFeatured,
-        supplierCount: Math.max(1, new Set(exp.liveSlots.map((s) => s.partnerId)).size),
+        supplierCount: new Set(exp.liveSlots.map((s) => s.partnerId)).size,
         supplierNames,
         lowestLivePriceInr: lowestLive ? lowestLive.finalPriceInr : null,
         hasLiveInventory: exp.liveSlots.length > 0,

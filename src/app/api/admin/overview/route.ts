@@ -47,6 +47,7 @@ export async function GET() {
       itineraryCount,
       groupPlanCount,
       analyticsGroups,
+      salesTotals,
     ] = await Promise.all([
       prisma.partnerIntegration.findMany({
         include: {
@@ -71,6 +72,10 @@ export async function GET() {
         by: ["eventName"],
         _count: { _all: true },
       }),
+      prisma.booking.aggregate({
+        where: { status: "CONFIRMED" },
+        _sum: { totalPaidInr: true, commissionInr: true },
+      }),
     ]);
 
     const analyticsFunnel: Record<string, number> = {};
@@ -78,12 +83,8 @@ export async function GET() {
       analyticsFunnel[row.eventName] = row._count._all;
     }
 
-    const gmvInr = bookings
-      .filter((b) => b.status === "CONFIRMED")
-      .reduce((sum, b) => sum + b.totalPaidInr, 0);
-    const commissionInr = bookings
-      .filter((b) => b.status === "CONFIRMED")
-      .reduce((sum, b) => sum + b.commissionInr, 0);
+    const gmvInr = salesTotals._sum.totalPaidInr ?? 0;
+    const commissionInr = salesTotals._sum.commissionInr ?? 0;
 
     return NextResponse.json({
       partners,
@@ -117,7 +118,7 @@ export async function POST(req: Request) {
     const user = await getCurrentUser();
     if (!user || user.role !== "ADMIN") {
       return NextResponse.json(
-        { error: "Admin role required. Click Demo Admin Login to modify platform settings." },
+        { error: "Admin role required to modify platform settings." },
         { status: 403 }
       );
     }

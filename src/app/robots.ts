@@ -13,12 +13,12 @@ export default function robots(): MetadataRoute.Robots {
           "/mumbai/",
           "/itineraries",
           "/itineraries/",
-          "/compare-fees",
           "/plans",
           "/plans/",
-          "/architecture",
         ],
-        disallow: ["/api/", "/admin", "/business", "/bookings", "/passport"],
+        // "/?prompt=" links build a fresh AI plan on load: not content to index, and not worth
+        // spending model calls on crawlers.
+        disallow: ["/api/", "/admin", "/business", "/bookings", "/passport", "/*?prompt="],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,

@@ -9,6 +9,24 @@ function getSessionSecret(): string {
   return process.env.FREEZME_SESSION_SECRET || "freezme-local-dev-secret-change-in-production";
 }
 
+export function getAdminEmails(): string[] {
+  return (process.env.FREEZME_ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function isAdminEmail(email: string): boolean {
+  return getAdminEmails().includes(email.trim().toLowerCase());
+}
+
+/** Admin power is controlled only by FREEZME_ADMIN_EMAILS; the stored role can neither grant nor keep it. */
+export function resolveEffectiveRole<R extends string>(email: string, storedRole: R): R | "ADMIN" | "CONSUMER" {
+  if (isAdminEmail(email)) return "ADMIN";
+  if (storedRole === "ADMIN") return "CONSUMER";
+  return storedRole;
+}
+
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -96,7 +114,7 @@ export async function getCurrentUser() {
     return null;
   }
 
-  return session.user;
+  return { ...session.user, role: resolveEffectiveRole(session.user.email, session.user.role) as typeof session.user.role };
 }
 
 export async function getPassportBalance(userId: string): Promise<number> {

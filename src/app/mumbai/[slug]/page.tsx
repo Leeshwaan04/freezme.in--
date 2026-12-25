@@ -44,7 +44,7 @@ export async function generateMetadata({
   }
 
   const canonical = `${siteUrl}/mumbai/${guide.slug}`;
-  const ctrTitle = `${guide.metaTitle} (2026) — Compare Prices & Zero-Fee Slots`;
+  const ctrTitle = `${guide.metaTitle} (2026) | Freezme Mumbai`;
 
   return {
     title: ctrTitle,
@@ -176,7 +176,7 @@ export default async function MumbaiGuidePage({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A544C] hover:text-[#D94E28]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Mumbai Experience OS
+            Plan my evening
           </Link>
           <span className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
             {guide.eyebrow}
@@ -304,7 +304,7 @@ export default async function MumbaiGuidePage({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <p className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-              Canonical Mumbai Inventory · Anchor: {discovery.anchorLabel}
+              Bookable near {discovery.anchorLabel}
             </p>
             <h2 className="font-serif-display text-2xl sm:text-3xl text-[#141312]">
               Matched Bookable Experiences ({discovery.items.length})
@@ -330,10 +330,12 @@ export default async function MumbaiGuidePage({
                     <span className="rounded-full bg-[#141312]/90 px-2.5 py-0.5 font-mono-data text-[10px] uppercase tracking-wider text-white">
                       {exp.category}
                     </span>
-                    <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#141312] inline-flex items-center gap-1">
-                      <Star className="h-3 w-3 fill-[#D94E28] text-[#D94E28]" />
-                      {exp.rating.toFixed(1)}
-                    </span>
+                    {exp.reviewCount > 0 && (
+                      <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#141312] inline-flex items-center gap-1">
+                        <Star className="h-3 w-3 fill-[#D94E28] text-[#D94E28]" />
+                        {exp.rating.toFixed(1)}
+                      </span>
+                    )}
                   </div>
                 </Link>
 
@@ -344,7 +346,7 @@ export default async function MumbaiGuidePage({
                       {exp.neighborhood} · {exp.distanceKm} km
                     </span>
                     <span className="font-mono-data text-[11px]">
-                      {exp.supplierCount} supplier{exp.supplierCount > 1 ? "s" : ""}
+                      {exp.supplierCount > 0 ? "Bookable now" : "Not yet bookable"}
                     </span>
                   </div>
 
@@ -365,7 +367,7 @@ export default async function MumbaiGuidePage({
                     <span className="text-[11px] font-normal text-[#5A544C]">/pp</span>
                   </p>
                   <p className="text-[11px] text-[#5A544C]">
-                    {exp.hasLiveInventory ? exp.nextSlotLabel || "Live slots" : "Indicative catalog"}
+                    {exp.hasLiveInventory ? exp.nextSlotLabel || "Live slots" : "Not bookable yet"}
                   </p>
                 </div>
 
@@ -373,7 +375,7 @@ export default async function MumbaiGuidePage({
                   href={`/experiences/${exp.slug}`}
                   className="inline-flex items-center gap-1 rounded-xl bg-[#FAF6F0] border border-[#E5DDD0] px-3.5 py-2 text-xs font-semibold text-[#141312] group-hover:bg-[#141312] group-hover:text-white transition"
                 >
-                  Compare &amp; Book
+                  See slots &amp; book
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>

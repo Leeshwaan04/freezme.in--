@@ -1,10 +1,14 @@
 import crypto from "crypto";
+import { isE2ETestMode } from "@/lib/security/mode";
 
 function getOtpSecret(): string {
   return process.env.FREEZME_SESSION_SECRET || "freezme-local-dev-secret-change-in-production";
 }
 
+export const E2E_FIXED_OTP = "424242";
+
 export function generateSixDigitOtp(): string {
+  if (isE2ETestMode()) return E2E_FIXED_OTP;
   return String(crypto.randomInt(100000, 1000000));
 }
 

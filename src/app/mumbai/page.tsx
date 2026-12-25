@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   },
 };
 
-const GROUPS: MumbaiGuideGroup[] = ["Intent", "Neighborhood", "Category & Budget"];
+const GROUPS: MumbaiGuideGroup[] = ["Occasion", "Neighborhood", "Category & Budget"];
 
 export default function MumbaiGuidesHubPage() {
   const siteUrl = getSiteUrl();
@@ -64,8 +64,8 @@ export default function MumbaiGuidesHubPage() {
         </h1>
         <p className="text-base text-[#5A544C] max-w-3xl">
           Start with your mood, neighborhood, or budget instead of jumping across five apps. Every
-          guide pulls live Mumbai venue availability, compares supplier fees, and links into
-          solo-friendly Open Social Tables.
+          guide shows live slots from verified Mumbai venues, with prices that include all fees, and
+          links into solo-friendly Open Social Tables.
         </p>
         <div className="flex flex-wrap gap-3 pt-2">
           <Link
@@ -76,11 +76,11 @@ export default function MumbaiGuidesHubPage() {
             Launch AI Experience Concierge
           </Link>
           <Link
-            href="/compare-fees"
+            href="/itineraries"
             className="inline-flex items-center gap-2 rounded-xl border border-[#E5DDD0] bg-[#FAF6F0] px-4 py-2.5 text-xs font-semibold text-[#141312] hover:border-[#141312] transition"
           >
             <Layers className="h-4 w-4 text-[#D94E28]" />
-            Live Convenience Fee Index
+            Weekend Itineraries
           </Link>
           <Link
             href="/mumbai/solo-meetups"

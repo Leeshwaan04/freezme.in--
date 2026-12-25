@@ -6,7 +6,6 @@ import {
   X,
   RefreshCw,
   CheckCircle2,
-  ExternalLink,
   Clock,
   MapPin,
   Star,
@@ -63,7 +62,7 @@ export function SupplierCompareDrawer({
         const data = (await res.json()) as ExperienceDetailResponse & { error?: string };
         if (!active) return;
         if (!res.ok) {
-          setError(data.error || "Could not load supplier comparison.");
+          setError(data.error || "Could not load availability.");
           setLoadedId(experienceId);
           return;
         }
@@ -130,7 +129,7 @@ export function SupplierCompareDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-[#141312]/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Supplier Comparison Drawer"
+      aria-label="Experience details and slots"
     >
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
       <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-[#E5DDD0] bg-[#FAF7F2] shadow-2xl overflow-hidden">
@@ -138,17 +137,17 @@ export function SupplierCompareDrawer({
         <div className="flex items-center justify-between border-b border-[#E5DDD0] bg-white px-5 py-4 sm:px-6">
           <div>
             <p className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-              One Experience · Multiple Suppliers
+              Details &amp; availability
             </p>
             <h2 className="font-serif-display text-2xl text-[#141312]">
-              Live Availability &amp; Fee Comparison
+              Pick your slot
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="border border-[#E5DDD0] p-2 text-[#5A544C] transition hover:border-[#141312] hover:text-[#141312]"
-            aria-label="Close supplier comparison drawer"
+            aria-label="Close details drawer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -208,10 +207,12 @@ export function SupplierCompareDrawer({
                         <Clock className="h-3.5 w-3.5 text-[#C98A2C]" />
                         {detail.experience.durationMinutes} mins
                       </span>
-                      <span className="inline-flex items-center gap-1 font-mono-data">
-                        <Star className="h-3.5 w-3.5 fill-[#C98A2C] text-[#C98A2C]" />
-                        {detail.experience.rating.toFixed(1)} ({detail.experience.reviewCount})
-                      </span>
+                      {detail.experience.reviewCount > 0 && (
+                        <span className="inline-flex items-center gap-1 font-mono-data">
+                          <Star className="h-3.5 w-3.5 fill-[#C98A2C] text-[#C98A2C]" />
+                          {detail.experience.rating.toFixed(1)} ({detail.experience.reviewCount})
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -223,10 +224,10 @@ export function SupplierCompareDrawer({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5DDD0] pt-3 text-xs text-[#5A544C]">
                     <span className="inline-flex items-center gap-1.5 text-[#236B4E] font-medium">
                       <ShieldCheck className="h-4 w-4" />
-                      {detail.experience.cancellationPolicy}
+                      All bookings are final sale
                     </span>
                     <span className="font-mono-data text-[11px]">
-                      Catalog est. {formatInr(detail.experience.indicativePriceInr)}/pp
+                      About {formatInr(detail.experience.indicativePriceInr)}/pp
                     </span>
                   </div>
                 </div>
@@ -237,12 +238,10 @@ export function SupplierCompareDrawer({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-[#141312]">
-                      Compare Live Supplier Offers ({offers.length})
+                      Available slots ({offers.length})
                     </h4>
                     <p className="font-mono-data text-[11px] text-[#5A544C]">
-                      Tier 2 live quotes ·{" "}
-                      {detail.fromCache ? "Cached (<20s TTL)" : "Fresh adapter sync"} · Party size{" "}
-                      {partySize}
+                      Prices per person · Party of {partySize}
                     </p>
                   </div>
                   <button
@@ -256,7 +255,7 @@ export function SupplierCompareDrawer({
                     ) : (
                       <RefreshCw className="h-3.5 w-3.5 text-[#D94E28]" />
                     )}
-                    Refresh Live Quotes
+                    Refresh
                   </button>
                 </div>
 
@@ -267,21 +266,23 @@ export function SupplierCompareDrawer({
                 )}
 
                 {offers.length === 0 ? (
-                  <div className="border border-[#E5DDD0] bg-white p-6 text-center text-sm text-[#5A544C]">
-                    All live supplier slots for this experience are currently sold out or paused by
-                    Admin. Check back shortly or explore paired venues below.
+                  <div className="space-y-2 border border-[#E5DDD0] bg-white p-6 text-center text-sm text-[#5A544C]">
+                    <p className="font-semibold text-[#141312]">Not open for online booking yet</p>
+                    <p>
+                      This venue hasn&apos;t opened bookable slots on Freezme, or they&apos;re sold out. We only
+                      take payment for slots the venue has confirmed.
+                    </p>
+                    <a
+                      href={`/experiences/${detail.experience.slug}`}
+                      className="inline-block font-semibold text-[#D94E28] hover:underline"
+                    >
+                      Get notified when it opens →
+                    </a>
                   </div>
                 ) : (
                   <div className="space-y-3">
                     {offers.map((offer) => {
                       const isBestPrice = lowestPrice !== null && offer.finalPriceInr === lowestPrice;
-                      const channelLabel =
-                        offer.bookingChannel === "DIRECT_MERCHANT"
-                          ? "Direct Merchant"
-                          : offer.bookingChannel === "UNIFIED_API"
-                            ? "Authorized API"
-                            : "Affiliate Redirect";
-
                       return (
                         <div
                           key={offer.slotId}
@@ -297,18 +298,15 @@ export function SupplierCompareDrawer({
                                 <span className="text-sm font-bold text-[#141312]">
                                   {offer.supplierDisplayName}
                                 </span>
-                                <span className="font-mono-data border border-[#E5DDD0] bg-[#FAF7F2] px-2 py-0.5 text-[10px] font-medium uppercase text-[#5A544C]">
-                                  {channelLabel}
-                                </span>
                                 {offer.isLiveConfirmed && (
                                   <span className="inline-flex items-center gap-1 bg-[#E6F4EE] px-2 py-0.5 text-[10px] font-semibold text-[#236B4E]">
                                     <CheckCircle2 className="h-3 w-3" />
-                                    Live Verified
+                                    Confirmed by venue
                                   </span>
                                 )}
-                                {isBestPrice && (
+                                {isBestPrice && offers.length > 1 && (
                                   <span className="bg-[#D94E28] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                                    Lowest Total
+                                    Lowest price
                                   </span>
                                 )}
                               </div>
@@ -340,7 +338,7 @@ export function SupplierCompareDrawer({
                                 {offer.discountInr > 0 ? ` − ${formatInr(offer.discountInr)}` : ""}
                               </div>
                               <div className="font-mono-data mt-1 text-[11px] text-[#236B4E]">
-                                {offer.availableUnits} units open
+                                {offer.availableUnits} seats left
                               </div>
                             </div>
                           </div>
@@ -353,30 +351,14 @@ export function SupplierCompareDrawer({
                               </strong>
                             </span>
 
-                            {offer.supportsUnifiedCheckout ? (
-                              <button
-                                type="button"
-                                onClick={() => onSelectOffer(offer, detail.experience)}
-                                className="inline-flex items-center gap-1.5 bg-[#D94E28] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#B93D1B]"
-                              >
-                                Book via Freezme
-                                <ArrowRight className="h-3.5 w-3.5" />
-                              </button>
-                            ) : (
-                              <a
-                                href={
-                                  offer.affiliateUrl && /^https?:\/\//i.test(offer.affiliateUrl)
-                                    ? offer.affiliateUrl
-                                    : "#"
-                                }
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 border border-[#141312] bg-white px-4 py-2 text-xs font-semibold text-[#141312] transition hover:bg-[#141312] hover:text-white"
-                              >
-                                Continue to Partner
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </a>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => onSelectOffer(offer, detail.experience)}
+                              className="inline-flex items-center gap-1.5 bg-[#D94E28] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#B93D1B]"
+                            >
+                              Book seats
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                         </div>
                       );
@@ -385,11 +367,11 @@ export function SupplierCompareDrawer({
                 )}
               </div>
 
-              {/* Experience Graph Pairings */}
+              {/* Pairs well with */}
               {detail.experience.outgoingEdges?.length > 0 && (
                 <div className="border-t border-[#E5DDD0] pt-5 space-y-3">
                   <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-[#141312]">
-                    Experience Graph Pairings
+                    Pairs well with
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {detail.experience.outgoingEdges.map((edge) => (

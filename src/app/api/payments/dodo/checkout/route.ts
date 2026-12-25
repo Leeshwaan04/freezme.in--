@@ -3,12 +3,30 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { createDodoCheckoutSession, isDodoLiveConfigured } from "@/lib/payments/dodo";
+import {
+  DodoPricingError,
+  assertShowsTruePrice,
+  createDodoCheckoutSession,
+  getDodoProduct,
+  isDodoLiveConfigured,
+} from "@/lib/payments/dodo";
+import {
+  CheckoutUnavailableError,
+  MAX_BOOKINGS_PER_CHECKOUT,
+  startDodoBookingCheckout,
+  startDodoBookingsCheckout,
+} from "@/lib/payments/dodo-booking";
+
+const PASSPORT_PRO_PAISE = 29900;
+const UNAVAILABLE = "Online payments are temporarily unavailable. Please try again in a few minutes.";
 import { confirmBookingPayment } from "@/lib/bookings/orchestrator";
+import { toCustomerBooking } from "@/lib/bookings/serialize";
 
 const checkoutSchema = z.object({
-  purpose: z.enum(["BOOKING", "PASSPORT_PRO"]),
+  purpose: z.enum(["BOOKING", "BOOKING_BUNDLE", "PASSPORT_PRO"]),
   bookingId: z.string().optional(),
+  /** BOOKING_BUNDLE: every held stop of a plan, paid in one checkout */
+  bookingIds: z.array(z.string().min(1)).min(1).max(MAX_BOOKINGS_PER_CHECKOUT).optional(),
 });
 
 async function resolveOrigin(): Promise<string> {
@@ -30,7 +48,7 @@ export async function POST(req: Request) {
 
     if (!isDodoLiveConfigured()) {
       return NextResponse.json(
-        { error: "Dodo Payments live keys are not configured in this environment." },
+        { error: "Online payments are temporarily unavailable. Please try again soon." },
         { status: 400 }
       );
     }
@@ -45,6 +63,13 @@ export async function POST(req: Request) {
 
     if (parsed.data.purpose === "PASSPORT_PRO") {
       const productId = process.env.DODO_PRODUCT_PASSPORT_PRO!.trim();
+      // The page says ₹299: only open checkout if Dodo will charge exactly that, GST included
+      try {
+        assertShowsTruePrice(await getDodoProduct(productId), PASSPORT_PRO_PAISE);
+      } catch (err) {
+        console.error("[payments] Passport Pro checkout refused:", err instanceof Error ? err.message : err);
+        return NextResponse.json({ error: UNAVAILABLE }, { status: 503 });
+      }
       const session = await createDodoCheckoutSession({
         productId,
         quantity: 1,
@@ -55,6 +80,49 @@ export async function POST(req: Request) {
           type: "PASSPORT_PRO",
           userId: user.id,
         },
+      });
+      return NextResponse.json(session);
+    }
+
+    if (parsed.data.purpose === "BOOKING_BUNDLE") {
+      const ids = [...new Set(parsed.data.bookingIds ?? [])];
+      if (ids.length === 0) {
+        return NextResponse.json({ error: "bookingIds is required." }, { status: 400 });
+      }
+      const holds = await prisma.booking.findMany({ where: { id: { in: ids }, userId: user.id } });
+      if (holds.length !== ids.length) {
+        return NextResponse.json({ error: "Some of these bookings could not be found." }, { status: 404 });
+      }
+      const blocked = holds.find((b) => b.status !== "HOLD_RESERVED" || b.holdExpiresAt < new Date());
+      if (blocked) {
+        return NextResponse.json(
+          {
+            error:
+              blocked.status === "CONFIRMED"
+                ? `${blocked.freezmeBookingCode} is already paid. Refresh My Bookings.`
+                : "Your 10-minute hold has expired. Please hold the plan again.",
+          },
+          { status: 400 }
+        );
+      }
+
+      // Stops fully covered by a coupon need no payment; confirm those now and charge for the rest
+      const free = holds.filter((b) => b.totalPaidInr === 0);
+      const confirmedFree = [];
+      for (const b of free) {
+        const done = await confirmBookingPayment({ bookingId: b.id, userId: user.id, gateway: "DODO_LIVE" });
+        confirmedFree.push(toCustomerBooking(done.booking));
+      }
+      const toPay = ids.filter((id) => !free.some((b) => b.id === id));
+      if (toPay.length === 0) {
+        return NextResponse.json({ zeroPayConfirmed: true, bookings: confirmedFree });
+      }
+      const session = await startDodoBookingsCheckout({
+        bookingIds: toPay,
+        userId: user.id,
+        customerName: user.name,
+        customerEmail: user.email,
+        returnUrl: `${origin}/bookings`,
       });
       return NextResponse.json(session);
     }
@@ -72,13 +140,13 @@ export async function POST(req: Request) {
     }
     if (booking.status !== "HOLD_RESERVED") {
       return NextResponse.json(
-        { error: `Booking is in status ${booking.status} and cannot start checkout.` },
+        { error: booking.status === "CONFIRMED" ? "This booking is already paid." : "This hold is no longer active. Please pick the slot again." },
         { status: 400 }
       );
     }
     if (booking.holdExpiresAt < new Date()) {
       return NextResponse.json(
-        { error: "Booking hold expired (10 minute limit exceeded). Reserve a fresh slot." },
+        { error: "Your 10-minute hold has expired. Please pick the slot again." },
         { status: 400 }
       );
     }
@@ -92,38 +160,29 @@ export async function POST(req: Request) {
       });
       return NextResponse.json({
         zeroPayConfirmed: true,
-        booking: confirmed.booking,
+        booking: toCustomerBooking(confirmed.booking),
         earnedPoints: confirmed.earnedPoints,
       });
     }
 
-    const unitProductId = process.env.DODO_PRODUCT_BOOKING_UNIT!.trim();
-    const session = await createDodoCheckoutSession({
-      productId: unitProductId,
-      quantity: booking.totalPaidInr,
+    const session = await startDodoBookingCheckout({
+      bookingId: booking.id,
+      userId: user.id,
       customerName: user.name,
       customerEmail: user.email,
       returnUrl: `${origin}/bookings`,
-      metadata: {
-        type: "BOOKING",
-        bookingId: booking.id,
-        userId: user.id,
-        freezmeBookingCode: booking.freezmeBookingCode,
-        experienceTitle: booking.experience.title.slice(0, 80),
-      },
-    });
-
-    await prisma.paymentTransaction.updateMany({
-      where: { bookingId: booking.id, status: "PENDING" },
-      data: {
-        gateway: "DODO_LIVE",
-        gatewayOrderId: session.sessionId,
-      },
     });
 
     return NextResponse.json(session);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to initialize Dodo checkout.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    if (error instanceof CheckoutUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
+    if (error instanceof DodoPricingError) {
+      console.error("[payments] Checkout refused:", error.message);
+      return NextResponse.json({ error: UNAVAILABLE }, { status: 503 });
+    }
+    console.error("[payments] Checkout failed:", error);
+    return NextResponse.json({ error: UNAVAILABLE }, { status: 500 });
   }
 }

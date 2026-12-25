@@ -12,23 +12,60 @@ export interface ExtractedIntent {
   wantsFamilyFriendly: boolean;
 }
 
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+};
+const MAX_PARTY = 12;
+const MIN_BUDGET_INR = 500;
+const MAX_BUDGET_INR = 100000;
+
+/** "6 friends", "dinner for 6", "group of eight", "six of us" -> head count; null when the prompt names none. */
+function parsePartyCount(lower: string): number | null {
+  const n = "(\\d{1,2}|" + Object.keys(NUMBER_WORDS).join("|") + ")";
+  const patterns = [
+    new RegExp(`\\b${n}\\s*(?:people|friends|persons|guests|pax|adults|of us|members)\\b`),
+    // "for 6" / "table for 6", but not "for 7:30", "for 5 pm", "for 2 hours" or "for 3k"
+    new RegExp(`\\b(?:for|party of|group of|family of|table for)\\s+${n}\\b(?![:.]\\d)(?!\\s*(?:hours?|hrs?|pm|am|mins?|minutes|k\\b|thousand))`),
+  ];
+  for (const re of patterns) {
+    const m = lower.match(re);
+    if (!m) continue;
+    const value = NUMBER_WORDS[m[1]] ?? Number(m[1]);
+    if (Number.isFinite(value) && value >= 1) return Math.min(MAX_PARTY, value);
+  }
+  return null;
+}
+
+/** "under ₹8,000", "budget 5k", "₹2.5k", "3000 rupees" -> rupees; null when the prompt names no usable budget. */
+function parseBudgetInr(lower: string): number | null {
+  const amount = "(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k\\b|thousand)?";
+  const markerFirst = new RegExp(`(?:₹|\\brs\\.?|\\binr|\\bbudget(?: of| is)?|\\bunder|\\bbelow|\\bwithin|\\bmax)\\s*${amount}`, "gi");
+  const amountFirst = new RegExp(`${amount}\\s*(?:rs\\b|rupees|inr\\b|budget)`, "gi");
+  const candidates = [...lower.matchAll(markerFirst), ...lower.matchAll(amountFirst)].sort(
+    (a, b) => (a.index ?? 0) - (b.index ?? 0)
+  );
+  // "kids under 10, budget ₹4,000": skip numbers too small to be a budget and keep looking
+  for (const m of candidates) {
+    const value = Math.round(Number(m[1].replace(/,/g, "")) * (m[2] ? 1000 : 1));
+    if (Number.isFinite(value) && value >= MIN_BUDGET_INR) return Math.min(MAX_BUDGET_INR, value);
+  }
+  return null;
+}
+
 export function extractIntentFromPrompt(prompt: string, overrides?: { partySize?: number; budgetInr?: number; mood?: string }): ExtractedIntent {
   const lower = prompt.toLowerCase();
 
-  const budgetMatch = lower.match(/(?:₹|rs\.?|inr|budget|under)\s*(\d[\d,]*)/i);
-  const parsedBudget = budgetMatch ? Number(budgetMatch[1].replace(/,/g, "")) : 5000;
+  const parsedBudget = parseBudgetInr(lower);
 
   let partySize = overrides?.partySize ?? 2;
   if (!overrides?.partySize) {
-    if (/\b(couple|date|two|romantic|partner)\b/.test(lower)) partySize = 2;
+    // An explicit head count ("6 friends", "dinner for 6", "six of us") beats a vibe word like "date"
+    const explicitCount = parsePartyCount(lower);
+    if (explicitCount !== null) partySize = explicitCount;
+    else if (/\b(couple|date|two|romantic|partner)\b/.test(lower)) partySize = 2;
     else if (/\b(solo|alone|myself)\b/.test(lower)) partySize = 1;
-    else {
-      const countMatch = lower.match(/\b(\d+)\s*(?:people|friends|persons|guests|pax|of us)\b/);
-      if (countMatch) partySize = Math.min(12, Math.max(1, Number(countMatch[1])));
-      else if (/\b(six)\b/.test(lower)) partySize = 6;
-      else if (/\b(four|family)\b/.test(lower)) partySize = 4;
-      else if (/\b(friends|group|squad|birthday)\b/.test(lower)) partySize = 4;
-    }
+    else if (/\b(family|parents|kids|children)\b/.test(lower)) partySize = 4;
+    else if (/\b(friends|group|squad|birthday|gang)\b/.test(lower)) partySize = 4;
   }
 
   let mood = overrides?.mood ?? "date-night";
@@ -44,7 +81,7 @@ export function extractIntentFromPrompt(prompt: string, overrides?: { partySize?
 
   return {
     mood,
-    budgetInr: overrides?.budgetInr ?? (Number.isFinite(parsedBudget) && parsedBudget >= 500 ? parsedBudget : 5000),
+    budgetInr: overrides?.budgetInr ?? parsedBudget ?? 5000,
     partySize,
     neighborhood: matchedNeighborhood,
     wantsComedyOrShow: /\b(comedy|concert|live|music|movie|show|gig|jazz)\b/.test(lower),
@@ -67,14 +104,46 @@ interface LlmItineraryPlan {
   stops: LlmPlannedStop[];
 }
 
+/** A slow model must not hold the visitor's plan hostage: past this, we fall back to the built-in planner. */
+const LLM_TIMEOUT_MS = 12_000;
+
+/**
+ * Says why a model call was skipped, so a revoked key or a quota problem shows up in the logs
+ * instead of silently downgrading every plan. Logs the HTTP status and the provider's error code only,
+ * never the key or the visitor's prompt.
+ */
+async function warnLlmFailure(provider: string, res: Response) {
+  let code = "";
+  try {
+    const body = (await res.json()) as { error?: { status?: string; code?: string | number; type?: string } };
+    code = String(body?.error?.status ?? body?.error?.code ?? body?.error?.type ?? "");
+  } catch {
+    // Body was not JSON; the status is enough.
+  }
+  console.warn(`[concierge] ${provider} returned HTTP ${res.status}${code ? ` (${code})` : ""}; using the built-in planner.`);
+}
+
+function warnLlmError(provider: string, error: unknown) {
+  const reason =
+    error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+      ? `timed out after ${LLM_TIMEOUT_MS / 1000}s`
+      : error instanceof Error
+        ? error.name
+        : "failed";
+  console.warn(`[concierge] ${provider} ${reason}; using the built-in planner.`);
+  return null;
+}
+
 async function callGeminiConcierge(systemPrompt: string, userPrompt: string): Promise<LlmItineraryPlan | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  // The key goes in a header, not the URL, so it never lands in request logs or error messages.
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\nUser request:\n${userPrompt}` }] }],
       generationConfig: {
@@ -84,13 +153,20 @@ async function callGeminiConcierge(systemPrompt: string, userPrompt: string): Pr
     }),
   });
 
-  if (!res.ok) return null;
+  if (!res.ok) {
+    await warnLlmFailure("gemini", res);
+    return null;
+  }
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) return null;
+  if (!rawText) {
+    console.warn("[concierge] gemini returned no plan text; using the built-in planner.");
+    return null;
+  }
   try {
     return JSON.parse(rawText) as LlmItineraryPlan;
   } catch {
+    console.warn("[concierge] gemini returned a plan that was not valid JSON; using the built-in planner.");
     return null;
   }
 }
@@ -101,6 +177,7 @@ async function callOpenAiConcierge(systemPrompt: string, userPrompt: string): Pr
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
+    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
@@ -116,13 +193,20 @@ async function callOpenAiConcierge(systemPrompt: string, userPrompt: string): Pr
     }),
   });
 
-  if (!res.ok) return null;
+  if (!res.ok) {
+    await warnLlmFailure("openai", res);
+    return null;
+  }
   const data = await res.json();
   const rawText = data?.choices?.[0]?.message?.content;
-  if (!rawText) return null;
+  if (!rawText) {
+    console.warn("[concierge] openai returned no plan text; using the built-in planner.");
+    return null;
+  }
   try {
     return JSON.parse(rawText) as LlmItineraryPlan;
   } catch {
+    console.warn("[concierge] openai returned a plan that was not valid JSON; using the built-in planner.");
     return null;
   }
 }
@@ -197,11 +281,11 @@ Catalog:\n${JSON.stringify(catalogDigest)}`;
   let llmProvider = "experience-graph-local";
 
   if (providerPref === "gemini" || (providerPref === "auto" && process.env.GEMINI_API_KEY)) {
-    llmPlan = await callGeminiConcierge(systemPrompt, params.prompt).catch(() => null);
+    llmPlan = await callGeminiConcierge(systemPrompt, params.prompt).catch((error) => warnLlmError("gemini", error));
     if (llmPlan) llmProvider = "gemini-2.5-flash";
   }
   if (!llmPlan && (providerPref === "openai" || (providerPref === "auto" && process.env.OPENAI_API_KEY))) {
-    llmPlan = await callOpenAiConcierge(systemPrompt, params.prompt).catch(() => null);
+    llmPlan = await callOpenAiConcierge(systemPrompt, params.prompt).catch((error) => warnLlmError("openai", error));
     if (llmPlan) llmProvider = "openai-gpt-4o-mini";
   }
 
@@ -233,11 +317,16 @@ Catalog:\n${JSON.stringify(catalogDigest)}`;
       chosenStops = valid;
       title = llmPlan.title;
       summary = llmPlan.summary;
+    } else {
+      console.warn(
+        `[concierge] ${llmProvider} picked ${valid.length} bookable stop(s) out of ${llmPlan.stops.length}; using the built-in planner.`,
+      );
     }
   }
 
   if (chosenStops.length === 0) {
-    // Deterministic Experience Graph Planner fallback
+    // Deterministic Experience Graph Planner fallback. Record it as such, even if a model answered.
+    llmProvider = "experience-graph-local";
     const perPersonBudget = intent.budgetInr / Math.max(1, intent.partySize);
     const scored = candidates
       .map((c) => {

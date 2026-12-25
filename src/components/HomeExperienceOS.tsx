@@ -27,6 +27,7 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { SupplierCompareDrawer } from "@/components/SupplierCompareDrawer";
 import { BookingCheckoutModal } from "@/components/BookingCheckoutModal";
+import { BookPlanButton } from "@/components/BookPlanButton";
 import {
   formatInr,
   type ComparedOffer,
@@ -66,6 +67,9 @@ const MOOD_CARDS = [
     samplePrompt: "Find something exciting in Mumbai under ₹2,000 this Saturday",
   },
 ] as const;
+
+/** Discovery cards shown before "Show all" (keeps the home page short on phones). */
+const DISCOVERY_PREVIEW = 6;
 
 const PROMPT_CHIPS: Array<{
   text: string;
@@ -155,6 +159,10 @@ export function HomeExperienceOS({
   );
   const [partySize, setPartySize] = useState(2);
   const [budgetInr, setBudgetInr] = useState(5000);
+  // Party and budget come from the typed request unless the person changed the fields
+  // after their latest edit to it; then the fields win. Latest input wins.
+  const [partyPinned, setPartyPinned] = useState(false);
+  const [budgetPinned, setBudgetPinned] = useState(false);
   const [conciergeMood, setConciergeMood] = useState<string | undefined>(undefined);
   const [itinerary, setItinerary] = useState<ItineraryData | null>(initialItinerary);
   const [generatingPlan, setGeneratingPlan] = useState(false);
@@ -201,6 +209,7 @@ export function HomeExperienceOS({
     message: string;
   } | null>(null);
   const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+  const [showAllExperiences, setShowAllExperiences] = useState(false);
 
   // Fetch initial itinerary client-side if SSR missed it
   useEffect(() => {
@@ -278,6 +287,16 @@ export function HomeExperienceOS({
     [searchQuery, selectedMood, selectedCategory, selectedNeighborhood, radiusKm, maxBudget, partySize]
   );
 
+  // "Ask AI Concierge: …" / "Customize in Concierge" links carry a prompt. Build that plan on
+  // arrival instead of showing the curated one with the request sitting unrun in the box.
+  const ranLinkedPromptRef = useRef(false);
+  useEffect(() => {
+    if (!initialPrompt || ranLinkedPromptRef.current) return;
+    ranLinkedPromptRef.current = true;
+    void handleGeneratePlan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the linked prompt only
+  }, [initialPrompt]);
+
   // Re-run discovery when user auth or preference profile changes
   const authSignature = `${user?.id ?? "anon"}:${user?.preferenceProfile?.updatedAt ?? ""}`;
   const prevAuthSigRef = useRef(authSignature);
@@ -340,8 +359,12 @@ export function HomeExperienceOS({
   ) {
     if (e) e.preventDefault();
     const activePrompt = (override?.prompt ?? prompt).trim();
-    const activePartySize = override?.partySize ?? partySize;
-    const activeBudgetInr = override?.budgetInr ?? budgetInr;
+    const activePartySize = override ? override.partySize : partyPinned ? partySize : undefined;
+    const activeBudgetInr = override
+      ? override.budgetInr
+      : budgetPinned && Number.isFinite(budgetInr) && budgetInr >= 500
+        ? Math.min(100000, Math.round(budgetInr))
+        : undefined;
     const activeMood = override ? override.mood : conciergeMood;
 
     if (activePrompt.length < 3) {
@@ -368,6 +391,9 @@ export function HomeExperienceOS({
         return;
       }
       setItinerary(data.itinerary);
+      // Show what we understood, so "6 friends under ₹8,000" visibly becomes 6 guests / ₹8,000
+      setPartySize(data.itinerary.partySize);
+      setBudgetInr(data.itinerary.budgetInr);
       timelineRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch {
       setConciergeError("Network error contacting AI Concierge.");
@@ -390,12 +416,12 @@ export function HomeExperienceOS({
         error?: string;
       };
       if (!res.ok || !data.itinerary) {
-        setConciergeError(data.error || "Failed to verify live availability.");
+        setConciergeError(data.error || "Could not check availability right now.");
         return;
       }
       setItinerary(data.itinerary);
     } catch {
-      setConciergeError("Network error while verifying live partner inventory.");
+      setConciergeError("Network error while checking availability.");
     } finally {
       setVerifyingLive(false);
     }
@@ -465,6 +491,8 @@ export function HomeExperienceOS({
     setSelectedMood(nextMood);
     setConciergeMood(nextMood === "ALL" ? undefined : nextMood);
     setPrompt(samplePrompt);
+    setPartyPinned(false);
+    setBudgetPinned(false);
     const matchedChip = PROMPT_CHIPS.find((c) => c.mood === moodId);
     if (matchedChip) {
       setPartySize(matchedChip.partySize);
@@ -527,7 +555,7 @@ export function HomeExperienceOS({
           primaryMood: waitlistMood,
         }),
       });
-      const data = (await res.json()) as { totalLeads?: number; error?: string };
+      const data = (await res.json()) as { emailed?: boolean; error?: string };
       if (!res.ok) {
         setWaitlistStatus({
           ok: false,
@@ -537,7 +565,9 @@ export function HomeExperienceOS({
       }
       setWaitlistStatus({
         ok: true,
-        message: `You're on the Mumbai Founder Cohort list! (${data.totalLeads ?? 1} explorers registered)`,
+        message: data.emailed
+          ? "You're in! Check your inbox for ₹200 off (FREEZME200) and this weekend's best Mumbai plans."
+          : "You're in! Use code FREEZME200 at checkout for ₹200 off bookings ₹999+.",
       });
       setWaitlistName("");
       setWaitlistEmail("");
@@ -557,43 +587,43 @@ export function HomeExperienceOS({
 
   return (
     <div className="pb-10">
-      {/* SECTION 1: INTENT-FIRST HERO + MOOD SELECTOR + AI CONCIERGE BAR */}
-      <section className="mx-auto max-w-7xl px-4 pt-8 pb-12 sm:px-6 lg:px-8 lg:pt-12">
+      {/* SECTION 1: HERO + PLAN BUILDER + MOOD CARDS */}
+      <section className="mx-auto max-w-7xl px-4 pt-5 pb-12 sm:px-6 sm:pt-8 lg:px-8 lg:pt-12">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
           {/* Left Column: Editorial Headline + Just Ask Freezme */}
-          <div className="lg:col-span-7 space-y-6 animate-editorial-enter">
+          <div className="lg:col-span-7 space-y-4 sm:space-y-6 animate-editorial-enter">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-mono-data border border-[#E5DDD0] bg-white px-2.5 py-1 text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-                Experience OS · Mumbai Edition
+                Mumbai · Plan &amp; book tonight
               </span>
-              <span className="text-xs font-medium text-[#5A544C]">
-                14 curated venues · Multi-supplier live sync
+              <span className="hidden text-xs font-medium text-[#5A544C] sm:inline">
+                Verified Mumbai venues · Live seat availability
               </span>
             </div>
 
-            <h1 className="font-serif-display text-5xl sm:text-6xl lg:text-[68px] leading-[1.02] tracking-tight text-[#141312]">
+            <h1 className="font-serif-display text-4xl sm:text-6xl lg:text-[68px] leading-[1.02] tracking-tight text-[#141312]">
               What&apos;s the plan? Tell us what you&apos;re in the{" "}
               <em className="italic text-[#D94E28]">mood</em> for.
             </h1>
 
-            <p className="max-w-2xl text-base sm:text-lg leading-relaxed text-[#5A544C]">
-              Stop hopping between ticketing apps, food blogs, and WhatsApp polls. Freezme unifies
-              Mumbai discovery, compares live fees across direct venues and partners, and turns your
-              evening into one bookable plan.
+            <p className="max-w-2xl text-sm sm:text-lg leading-relaxed text-[#5A544C]">
+              Tell us the vibe, your group and your budget. Freezme turns it into one evening plan with
+              real slots you can book in a single payment, and share with friends.
             </p>
 
             {/* "Just Ask Freezme" AI Concierge Bar */}
             <form
+              noValidate
               onSubmit={(e) => void handleGeneratePlan(e)}
               className="border border-[#141312] bg-white p-4 sm:p-5 shadow-[6px_6px_0px_#E5DDD0]"
             >
               <div className="flex items-center justify-between mb-2.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#D94E28]">
                   <Sparkles className="h-3.5 w-3.5" />
-                  Just Ask Freezme — AI Experience Concierge
+                  Describe your evening
                 </span>
                 <span className="font-mono-data text-[11px] text-[#5A544C]">
-                  Experience Graph + Live Slots
+                  Real slots · Real prices
                 </span>
               </div>
 
@@ -601,7 +631,11 @@ export function HomeExperienceOS({
                 <textarea
                   rows={2}
                   value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
+                  onChange={(e) => {
+                    setPrompt(e.target.value);
+                    setPartyPinned(false);
+                    setBudgetPinned(false);
+                  }}
                   placeholder="Describe your evening, neighborhood, mood, or crew..."
                   aria-label="Describe your ideal Mumbai plan"
                   className="w-full resize-none border border-[#E5DDD0] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#141312] placeholder:text-[#5A544C]/65"
@@ -613,11 +647,14 @@ export function HomeExperienceOS({
                     <span>Party</span>
                     <select
                       value={partySize}
-                      onChange={(e) => setPartySize(Number(e.target.value))}
+                      onChange={(e) => {
+                        setPartySize(Number(e.target.value));
+                        setPartyPinned(true);
+                      }}
                       className="font-mono-data bg-transparent font-semibold text-[#141312]"
                       aria-label="Party size"
                     >
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                         <option key={n} value={n}>
                           {n} {n === 1 ? "guest" : "guests"}
                         </option>
@@ -629,11 +666,14 @@ export function HomeExperienceOS({
                     <span>Budget ₹</span>
                     <input
                       type="number"
-                      min={1500}
-                      max={15000}
+                      min={500}
+                      max={100000}
                       step={500}
                       value={budgetInr}
-                      onChange={(e) => setBudgetInr(Number(e.target.value))}
+                      onChange={(e) => {
+                        setBudgetInr(Number(e.target.value));
+                        setBudgetPinned(true);
+                      }}
                       className="font-mono-data w-20 bg-transparent font-semibold text-[#141312]"
                       aria-label="Total budget in INR"
                     />
@@ -652,6 +692,9 @@ export function HomeExperienceOS({
                     Build Mumbai Plan
                   </button>
                 </div>
+                <p className="text-[11px] text-[#5A544C]">
+                  We pick up the group size and budget from what you type. Change them above to override.
+                </p>
 
                 {/* 4 Clickable Prompt Chips */}
                 <div className="pt-1">
@@ -667,6 +710,8 @@ export function HomeExperienceOS({
                           setPrompt(chip.text);
                           setPartySize(chip.partySize);
                           setBudgetInr(chip.budgetInr);
+                          setPartyPinned(false);
+                          setBudgetPinned(false);
                           setConciergeMood(chip.mood);
                           void handleGeneratePlan(undefined, {
                             prompt: chip.text,
@@ -690,7 +735,7 @@ export function HomeExperienceOS({
           <div className="lg:col-span-5">
             <div className="mb-3 flex items-center justify-between">
               <span className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#5A544C]">
-                Filter by Intention · 4 Mumbai Moods
+                Or start from a mood
               </span>
               {selectedMood !== "ALL" && (
                 <button
@@ -764,17 +809,14 @@ export function HomeExperienceOS({
                     <span className="font-mono-data border border-[#C98A2C]/40 bg-[#C98A2C]/15 px-2.5 py-0.5 text-[11px] uppercase tracking-wider text-[#F4D08A]">
                       Complete Plan Timeline
                     </span>
-                    <span className="font-mono-data border border-white/20 bg-white/5 px-2.5 py-0.5 text-[11px] text-[#FAF7F2]/80">
-                      Engine: {itinerary.llmProvider}
-                    </span>
                     {itinerary.isLiveVerified ? (
                       <span className="inline-flex items-center gap-1 bg-[#E6F4EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#236B4E]">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Live Verified Pricing
+                        Venue-confirmed slots
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 border border-[#C98A2C]/50 bg-[#C98A2C]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#F4D08A]">
-                        Illustrative Estimate
+                        Estimated prices
                       </span>
                     )}
                   </div>
@@ -871,7 +913,7 @@ export function HomeExperienceOS({
                         onClick={() => setCompareExperienceId(stop.experienceId)}
                         className="flex-1 border border-white/25 px-3 py-2 text-xs font-semibold text-[#FAF7F2] transition hover:border-white hover:bg-white/10"
                       >
-                        Compare Suppliers
+                        Details &amp; slots
                       </button>
                       <button
                         type="button"
@@ -900,6 +942,17 @@ export function HomeExperienceOS({
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
+                  <BookPlanButton
+                    key={itinerary.id}
+                    stops={itinerary.stops.map((stop) => ({
+                      id: stop.id,
+                      timeLabel: stop.timeLabel,
+                      experience: stop.experience,
+                    }))}
+                    partySize={itinerary.partySize}
+                    planTitle={itinerary.title}
+                    className="inline-flex items-center gap-2 bg-[#D94E28] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#B93D1B]"
+                  />
                   <button
                     type="button"
                     disabled={verifyingLive}
@@ -911,7 +964,7 @@ export function HomeExperienceOS({
                     ) : (
                       <RefreshCw className="h-3.5 w-3.5 text-[#4CE0A3]" />
                     )}
-                    Verify Live Availability
+                    Check availability
                   </button>
 
                   <button
@@ -1363,7 +1416,10 @@ export function HomeExperienceOS({
             {experiences.map((exp, idx) => (
               <article
                 key={exp.id}
-                className="group flex flex-col justify-between border border-[#E5DDD0] bg-white transition hover:-translate-y-0.5 hover:border-[#141312]/40 hover:shadow-lg"
+                // Beyond the first few, cards stay in the page (and its links) but hidden until asked for
+                className={`group flex-col justify-between border border-[#E5DDD0] bg-white transition hover:-translate-y-0.5 hover:border-[#141312]/40 hover:shadow-lg ${
+                  idx >= DISCOVERY_PREVIEW && !showAllExperiences ? "hidden" : "flex"
+                }`}
               >
                 <div>
                   {/* Image + Badges */}
@@ -1394,10 +1450,12 @@ export function HomeExperienceOS({
                       <span className="font-mono-data bg-[#141312]/85 px-2 py-0.5 text-[10px] text-[#FAF7F2]">
                         {exp.distanceKm} km
                       </span>
-                      <span className="inline-flex items-center gap-1 bg-white/95 px-2 py-0.5 font-mono-data text-[10px] font-semibold text-[#141312]">
-                        <Star className="h-3 w-3 fill-[#C98A2C] text-[#C98A2C]" />
-                        {exp.rating.toFixed(1)}
-                      </span>
+                      {exp.reviewCount > 0 && (
+                        <span className="inline-flex items-center gap-1 bg-white/95 px-2 py-0.5 font-mono-data text-[10px] font-semibold text-[#141312]">
+                          <Star className="h-3 w-3 fill-[#C98A2C] text-[#C98A2C]" />
+                          {exp.rating.toFixed(1)}
+                        </span>
+                      )}
                     </div>
 
                     {exp.personalizationReason && (
@@ -1460,7 +1518,7 @@ export function HomeExperienceOS({
                         </>
                       ) : (
                         <span className="text-[11px] font-medium text-[#5A544C]">
-                          Check availability
+                          Not open for booking yet
                         </span>
                       )}
                     </div>
@@ -1473,20 +1531,30 @@ export function HomeExperienceOS({
                       className="flex-1 inline-flex items-center justify-center gap-1 border border-[#E5DDD0] bg-white px-3 py-2 text-xs font-semibold text-[#141312] transition hover:border-[#141312]"
                     >
                       <Layers className="h-3.5 w-3.5 text-[#D94E28]" />
-                      Compare {exp.supplierCount}{" "}
-                      {exp.supplierCount === 1 ? "supplier" : "suppliers"}
+                      {exp.hasLiveInventory ? "See slots" : "Get notified"}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCompareExperienceId(exp.id)}
                       className="inline-flex items-center justify-center gap-1 bg-[#D94E28] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#B93D1B]"
                     >
-                      Reserve / Details
+                      {exp.hasLiveInventory ? "Book seats" : "Details"}
                     </button>
                   </div>
                 </div>
               </article>
             ))}
+          </div>
+        )}
+        {experiences.length > DISCOVERY_PREVIEW && !showAllExperiences && (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowAllExperiences(true)}
+              className="border border-[#141312] bg-white px-5 py-3 text-sm font-semibold text-[#141312] transition hover:bg-[#141312] hover:text-white"
+            >
+              Show all {experiences.length} experiences
+            </button>
           </div>
         )}
       </section>
@@ -1504,8 +1572,8 @@ export function HomeExperienceOS({
             <p className="text-sm leading-relaxed text-[#5A544C]">
               Drop your email once and receive instant code{" "}
               <strong className="font-mono-data text-[#141312]">FREEZME200</strong> (₹200 off bookings
-              ₹999+) plus top zero-fee experiences curated around Bandra, Lower Parel, Colaba &amp;
-              Juhu.
+              ₹999+) plus the best experiences curated around Bandra, Lower Parel, Colaba &amp;
+              Juhu. One use per account.
             </p>
           </div>
 
@@ -1603,16 +1671,20 @@ export function HomeExperienceOS({
         }}
       />
 
-      {/* UNIFIED BOOKING CHECKOUT MODAL */}
-      <BookingCheckoutModal
-        offer={checkoutState?.offer ?? null}
-        experience={checkoutState?.experience ?? null}
-        defaultQuantity={checkoutState?.quantity ?? partySize}
-        onClose={() => setCheckoutState(null)}
-        onConfirmed={() => {
-          void runDiscovery();
-        }}
-      />
+      {/* UNIFIED BOOKING CHECKOUT MODAL: mounted per checkout, so each one starts with the
+          plan's party size and none of the previous booking's state */}
+      {checkoutState && (
+        <BookingCheckoutModal
+          key={`${checkoutState.offer.slotId}:${checkoutState.quantity}`}
+          offer={checkoutState.offer}
+          experience={checkoutState.experience}
+          defaultQuantity={checkoutState.quantity}
+          onClose={() => setCheckoutState(null)}
+          onConfirmed={() => {
+            void runDiscovery();
+          }}
+        />
+      )}
     </div>
   );
 }

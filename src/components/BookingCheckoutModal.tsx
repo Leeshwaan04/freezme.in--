@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   X,
@@ -10,16 +10,26 @@ import {
   Award,
   Ticket,
   Loader2,
-  UserCheck,
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { payForBooking } from "@/lib/client-payments";
 import {
   formatInr,
   type BookingRecord,
   type ComparedOffer,
   type ExperienceSummary,
 } from "@/lib/client-types";
+
+/** Frees an unpaid hold right away so its seats go back on sale. */
+function releaseUnpaidHold(booking: BookingRecord | null) {
+  if (booking && booking.status === "HOLD_RESERVED") {
+    void fetch(`/api/bookings/${encodeURIComponent(booking.id)}/release`, {
+      method: "POST",
+      keepalive: true,
+    });
+  }
+}
 
 interface BookingCheckoutModalProps {
   offer: ComparedOffer | null;
@@ -36,13 +46,13 @@ export function BookingCheckoutModal({
   onClose,
   onConfirmed,
 }: BookingCheckoutModalProps) {
-  const { user, loginWithDemo, refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [quantity, setQuantity] = useState(defaultQuantity);
   const [couponCode, setCouponCode] = useState("");
   const [redeemPoints, setRedeemPoints] = useState(0);
   const [guestNotes, setGuestNotes] = useState("");
-  const [gateway, setGateway] = useState<"RAZORPAY_SIM" | "CASHFREE_SIM">("RAZORPAY_SIM");
-  const [liveGatewayMode, setLiveGatewayMode] = useState<"dodo-live" | "razorpay-live" | "sandbox-sim">("sandbox-sim");
+  const [couponResult, setCouponResult] = useState<{ ok: boolean; discountInr: number; error?: string } | null>(null);
+  const [couponChecking, setCouponChecking] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? crypto.randomUUID()
@@ -60,31 +70,43 @@ export function BookingCheckoutModal({
   const [otpMessage, setOtpMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(600);
+  const bookingRef = useRef<BookingRecord | null>(null);
+  const authBoxRef = useRef<HTMLDivElement | null>(null);
+  const otpEmailRef = useRef<HTMLInputElement | null>(null);
+  const errorRef = useRef<HTMLDivElement | null>(null);
 
-  // Sync quantity when offer changes
+  // Seat count never exceeds what the slot has left (the parent remounts the modal per checkout)
   const maxUnits = offer ? Math.max(1, Math.min(12, offer.availableUnits)) : 10;
   const clampedQuantity = Math.min(Math.max(1, quantity), maxUnits);
 
-  // Close on Escape and inspect live payment gateway status
+  // Close on Escape (releases any unpaid hold)
   useEffect(() => {
     if (!offer || !experience) return;
-    let active = true;
-    fetch("/api/health", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { paymentGateway?: "dodo-live" | "razorpay-live" | "sandbox-sim" } | null) => {
-        if (active && d?.paymentGateway) setLiveGatewayMode(d.paymentGateway);
-      })
-      .catch(() => undefined);
-
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        releaseUnpaidHold(bookingRef.current);
+        onClose();
+      }
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => {
-      active = false;
-      window.removeEventListener("keydown", onKeyDown);
-    };
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [offer, experience, onClose]);
+
+  useEffect(() => {
+    bookingRef.current = booking;
+  }, [booking]);
+
+  // The email step and errors render below the price breakdown; on a phone that is off-screen,
+  // so bring them into view the moment they appear.
+  useEffect(() => {
+    if (!needsAuth) return;
+    authBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    otpEmailRef.current?.focus({ preventScroll: true });
+  }, [needsAuth]);
+
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
 
   // Live countdown timer when booking hold is active
   useEffect(() => {
@@ -115,12 +137,7 @@ export function BookingCheckoutModal({
   const rawFeePreview = offer.convenienceFeeInr * clampedQuantity;
   const feePreview = isPro ? 0 : rawFeePreview;
   const partnerDiscountPreview = offer.discountInr * clampedQuantity;
-  const estimatedCoupon =
-    couponCode.trim().toUpperCase() === "FREEZME200" && subtotalPreview >= 999
-      ? 200
-      : couponCode.trim().toUpperCase() === "MUMBAI15" && subtotalPreview >= 1500
-        ? Math.min(500, Math.round(subtotalPreview * 0.15))
-        : 0;
+  const estimatedCoupon = couponResult?.ok ? couponResult.discountInr : 0;
   const estimatedTotal = Math.max(
     0,
     subtotalPreview + feePreview - partnerDiscountPreview - estimatedCoupon - effectiveRedeem
@@ -174,27 +191,6 @@ export function BookingCheckoutModal({
       setError("Network error while locking hold.");
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleDemoConsumerAndProceed() {
-    setAuthSwitching(true);
-    setError(null);
-    try {
-      const loggedIn = await loginWithDemo("CONSUMER");
-      if (!loggedIn) {
-        setError("Could not sign in as Demo Consumer Aarav.");
-        return;
-      }
-      setNeedsAuth(false);
-      const freshKey =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `frz-${Date.now()}`;
-      setIdempotencyKey(freshKey);
-      await initiateHold(freshKey, true);
-    } finally {
-      setAuthSwitching(false);
     }
   }
 
@@ -253,66 +249,52 @@ export function BookingCheckoutModal({
     }
   }
 
+  async function applyCoupon() {
+    const code = couponCode.trim();
+    if (!code) {
+      setCouponResult(null);
+      return;
+    }
+    setCouponChecking(true);
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, subtotalInr: subtotalPreview }),
+      });
+      const data = (await res.json()) as { ok?: boolean; discountInr?: number; error?: string };
+      setCouponResult({ ok: Boolean(data.ok), discountInr: data.discountInr ?? 0, error: data.error });
+    } catch {
+      setCouponResult({ ok: false, discountInr: 0, error: "Couldn't check that coupon. Try again." });
+    } finally {
+      setCouponChecking(false);
+    }
+  }
+
   async function handleConfirmPayment() {
     if (!booking) return;
     setError(null);
     setSubmitting(true);
     try {
-      if (liveGatewayMode === "dodo-live") {
-        const res = await fetch("/api/payments/dodo/checkout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ purpose: "BOOKING", bookingId: booking.id }),
-        });
-        const data = (await res.json()) as {
-          checkoutUrl?: string;
-          zeroPayConfirmed?: boolean;
-          booking?: BookingRecord;
-          earnedPoints?: number;
-          error?: string;
-        };
-        if (!res.ok) {
-          setError(data.error || "Could not start Dodo Payments checkout.");
-          return;
-        }
-        if (data.zeroPayConfirmed && data.booking) {
-          setBooking(data.booking);
-          setEarnedPoints(data.earnedPoints ?? 0);
-          await refreshUser();
-          onConfirmed?.(data.booking);
-          return;
-        }
-        if (data.checkoutUrl) {
-          window.location.assign(data.checkoutUrl);
-          return;
-        }
-      }
-
-      const res = await fetch(`/api/bookings/${encodeURIComponent(booking.id)}/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gateway }),
-      });
-      const data = (await res.json()) as {
-        booking?: BookingRecord;
-        earnedPoints?: number;
-        error?: string;
-      };
-
-      if (!res.ok || !data.booking) {
-        setError(data.error || "Payment confirmation failed.");
+      const result = await payForBooking(booking.id);
+      if (!result.ok) {
+        setError(result.error);
         return;
       }
-
-      setBooking(data.booking);
-      setEarnedPoints(data.earnedPoints ?? 0);
+      if (result.redirected) return; // browser is navigating to the hosted payment page
+      setBooking(result.booking);
+      setEarnedPoints(result.earnedPoints);
       await refreshUser();
-      onConfirmed?.(data.booking);
-    } catch {
-      setError("Network error during payment capture.");
+      onConfirmed?.(result.booking);
     } finally {
       setSubmitting(false);
     }
+  }
+
+  /** Closing checkout frees an unpaid hold immediately so the seats go back on sale. */
+  function handleClose() {
+    releaseUnpaidHold(booking);
+    onClose();
   }
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
@@ -325,7 +307,7 @@ export function BookingCheckoutModal({
       aria-modal="true"
       aria-label="Unified Booking Checkout"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleClose();
       }}
     >
       <div className="relative flex w-full max-w-xl max-h-[92vh] flex-col overflow-hidden border border-[#E5DDD0] bg-[#FAF7F2] shadow-2xl animate-editorial-enter">
@@ -333,7 +315,7 @@ export function BookingCheckoutModal({
         <div className="flex shrink-0 items-start justify-between border-b border-[#E5DDD0] bg-white px-5 py-4 sm:px-6">
           <div>
             <p className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-              Unified Booking Orchestration · {offer.supplierDisplayName}
+              Secure checkout · {offer.supplierDisplayName}
             </p>
             <h2 className="font-serif-display mt-0.5 text-2xl sm:text-3xl text-[#141312]">
               {experience.title}
@@ -344,7 +326,7 @@ export function BookingCheckoutModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="border border-[#E5DDD0] p-2 text-[#5A544C] transition hover:border-[#141312] hover:text-[#141312]"
             aria-label="Close checkout modal"
           >
@@ -361,10 +343,10 @@ export function BookingCheckoutModal({
                   <CheckCircle2 className="h-6 w-6 shrink-0 text-[#236B4E]" />
                   <div>
                     <p className="font-mono-data text-xs font-semibold uppercase tracking-wider text-[#236B4E]">
-                      Booking Confirmed &amp; Partner Issued
+                      Booking confirmed
                     </p>
                     <h3 className="font-serif-display mt-1 text-2xl text-[#141312]">
-                      You&apos;re locked in for {experience.neighborhood}!
+                      You&apos;re booked: {offer.slotLabel}
                     </h3>
                   </div>
                 </div>
@@ -381,10 +363,10 @@ export function BookingCheckoutModal({
                 </div>
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-[#5A544C]">
-                    Partner Reference
+                    Venue confirmation
                   </span>
                   <p className="font-mono-data text-base font-semibold text-[#D94E28]">
-                    {booking.partnerBookingRef || "DIRECT-CONFIRMED"}
+                    {booking.partnerBookingRef || booking.freezmeBookingCode}
                   </p>
                 </div>
                 <div>
@@ -397,7 +379,7 @@ export function BookingCheckoutModal({
                 </div>
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-[#5A544C]">
-                    Freezme Passport Earned
+                    Passport points earned
                   </span>
                   <p className="font-mono-data text-base font-semibold text-[#C98A2C]">
                     +{earnedPoints || Math.max(25, Math.round(booking.totalPaidInr * 0.05))} pts
@@ -405,13 +387,17 @@ export function BookingCheckoutModal({
                 </div>
               </div>
 
+              <p className="text-xs text-[#5A544C]">
+                Show your booking code at check-in. We&apos;ve emailed your confirmation, and the venue has been notified. All bookings are final sale.
+              </p>
+
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <Link
                   href="/bookings"
                   onClick={onClose}
                   className="border border-[#141312] bg-white px-4 py-2.5 text-xs font-semibold text-[#141312] transition hover:bg-[#141312] hover:text-white"
                 >
-                  Open My Bookings &amp; Refunds →
+                  View my bookings →
                 </Link>
                 <button
                   type="button"
@@ -441,10 +427,10 @@ export function BookingCheckoutModal({
                   />
                   <div>
                     <p className="text-xs font-semibold">
-                      10-Minute Inventory Hold Reserved ({booking.freezmeBookingCode})
+                      Your seats are held for 10 minutes ({booking.freezmeBookingCode})
                     </p>
                     <p className="text-[11px] opacity-80">
-                      {booking.quantity} units locked atomically · Idempotent checkout
+                      {booking.quantity} {booking.quantity === 1 ? "seat" : "seats"} reserved while you pay
                     </p>
                   </div>
                 </div>
@@ -464,14 +450,14 @@ export function BookingCheckoutModal({
                   </span>
                 </div>
                 <div className="flex justify-between text-[#5A544C]">
-                  <span>Convenience Fee</span>
+                  <span>Convenience fee</span>
                   <span className="font-mono-data text-[#141312]">
                     {formatInr(booking.convenienceFeeInr)}
                   </span>
                 </div>
                 {booking.discountInr > 0 && (
                   <div className="flex justify-between text-[#236B4E]">
-                    <span>Partner Offer &amp; Coupon Savings</span>
+                    <span>Offer &amp; coupon savings</span>
                     <span className="font-mono-data">−{formatInr(booking.discountInr)}</span>
                   </div>
                 )}
@@ -487,72 +473,23 @@ export function BookingCheckoutModal({
                   <span>Total Payable</span>
                   <span className="font-mono-data">{formatInr(booking.totalPaidInr)}</span>
                 </div>
+                <p className="text-right text-[11px] text-[#5A544C]">Includes GST and all fees. Nothing is added at payment.</p>
               </div>
 
-              {/* Gateway Selector */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#141312]">
-                  {liveGatewayMode === "dodo-live"
-                    ? "Live Payment Checkout (Dodo Payments)"
-                    : "Payment Gateway (Sandbox)"}
-                </label>
-                {liveGatewayMode === "dodo-live" ? (
-                  <div className="flex items-center justify-between gap-3 border border-[#236B4E] bg-white p-3.5 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <CreditCard className="h-4 w-4 text-[#236B4E]" />
-                      <div>
-                        <div className="font-semibold text-[#141312]">
-                          Dodo Payments Hosted Checkout
-                        </div>
-                        <div className="font-mono-data text-[10px] text-[#5A544C]">
-                          Live UPI · Cards · Verified Webhook
-                        </div>
-                      </div>
-                    </div>
-                    <span className="bg-[#E6F4EE] px-2 py-0.5 font-mono-data text-[10px] font-bold text-[#236B4E]">
-                      LIVE
-                    </span>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setGateway("RAZORPAY_SIM")}
-                      className={`flex items-center gap-2.5 border p-3 text-left text-xs transition ${
-                        gateway === "RAZORPAY_SIM"
-                          ? "border-[#D94E28] bg-white font-semibold text-[#141312]"
-                          : "border-[#E5DDD0] bg-[#FAF7F2] text-[#5A544C]"
-                      }`}
-                    >
-                      <CreditCard className="h-4 w-4 text-[#D94E28]" />
-                      <div>
-                        <div>Razorpay Sandbox</div>
-                        <div className="font-mono-data text-[10px] text-[#5A544C]">UPI · Cards</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setGateway("CASHFREE_SIM")}
-                      className={`flex items-center gap-2.5 border p-3 text-left text-xs transition ${
-                        gateway === "CASHFREE_SIM"
-                          ? "border-[#D94E28] bg-white font-semibold text-[#141312]"
-                          : "border-[#E5DDD0] bg-[#FAF7F2] text-[#5A544C]"
-                      }`}
-                    >
-                      <CreditCard className="h-4 w-4 text-[#1A2130]" />
-                      <div>
-                        <div>Cashfree Sandbox</div>
-                        <div className="font-mono-data text-[10px] text-[#5A544C]">
-                          Netbanking · Wallets
-                        </div>
-                      </div>
-                    </button>
-                  </div>
-                )}
+              <div className="flex items-center gap-2.5 border border-[#E5DDD0] bg-white p-3.5 text-xs">
+                <CreditCard className="h-4 w-4 text-[#236B4E]" />
+                <div>
+                  <div className="font-semibold text-[#141312]">Secure hosted payment</div>
+                  <div className="font-mono-data text-[10px] text-[#5A544C]">UPI · Cards · Netbanking</div>
+                </div>
               </div>
 
               {error && (
-                <div className="border border-[#D94E28]/40 bg-[#D94E28]/10 px-3.5 py-2.5 text-xs font-medium text-[#B93D1B]">
+                <div
+                  ref={errorRef}
+                  role="alert"
+                  className="border border-[#D94E28]/40 bg-[#D94E28]/10 px-3.5 py-2.5 text-xs font-medium text-[#B93D1B]"
+                >
                   {error}
                 </div>
               )}
@@ -568,10 +505,22 @@ export function BookingCheckoutModal({
                 ) : (
                   <ShieldCheck className="h-4 w-4" />
                 )}
-                {liveGatewayMode === "dodo-live" && booking.totalPaidInr > 0
-                  ? `Pay ${formatInr(booking.totalPaidInr)} via Dodo Checkout →`
-                  : `Confirm & Pay ${formatInr(booking.totalPaidInr)}`}
+                {booking.totalPaidInr > 0
+                  ? `Pay ${formatInr(booking.totalPaidInr)} securely →`
+                  : "Confirm booking (covered by points)"}
               </button>
+              <p className="text-center text-[11px] text-[#5A544C]">
+                All bookings are final sale — no refunds or cancellations. Please check date, time and guests.
+                By paying you agree to our{" "}
+                <Link href="/terms" target="_blank" className="underline hover:text-[#D94E28]">
+                  terms
+                </Link>{" "}
+                and{" "}
+                <Link href="/refund-policy" target="_blank" className="underline hover:text-[#D94E28]">
+                  refund policy
+                </Link>
+                .
+              </p>
             </div>
           ) : (
             /* STAGE 1: CONFIGURE QUANTITY, COUPON & PASSPORT POINTS */
@@ -580,7 +529,7 @@ export function BookingCheckoutModal({
               <div className="flex items-center justify-between border border-[#E5DDD0] bg-white px-4 py-3">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#141312]">
-                    Party Size / Tickets
+                    Guests
                   </p>
                   <p className="font-mono-data text-[11px] text-[#5A544C]">
                     {offer.availableUnits} remaining on {offer.supplierDisplayName}
@@ -589,7 +538,10 @@ export function BookingCheckoutModal({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    onClick={() => {
+                      setQuantity((q) => Math.max(1, q - 1));
+                      setCouponResult(null);
+                    }}
                     className="h-8 w-8 border border-[#E5DDD0] bg-[#FAF7F2] font-mono-data text-sm font-semibold hover:border-[#141312]"
                     aria-label="Decrease quantity"
                   >
@@ -600,7 +552,10 @@ export function BookingCheckoutModal({
                   </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => Math.min(maxUnits, q + 1))}
+                    onClick={() => {
+                      setQuantity((q) => Math.min(maxUnits, q + 1));
+                      setCouponResult(null);
+                    }}
                     className="h-8 w-8 border border-[#E5DDD0] bg-[#FAF7F2] font-mono-data text-sm font-semibold hover:border-[#141312]"
                     aria-label="Increase quantity"
                   >
@@ -609,37 +564,46 @@ export function BookingCheckoutModal({
                 </div>
               </div>
 
-              {/* Coupon Input */}
-              <div className="border border-[#E5DDD0] bg-white p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#141312]">
-                    <Ticket className="h-3.5 w-3.5 text-[#D94E28]" />
-                    Apply Coupon
-                  </label>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setCouponCode("FREEZME200")}
-                      className="font-mono-data border border-[#E5DDD0] bg-[#FAF7F2] px-2 py-0.5 text-[10px] font-semibold hover:border-[#D94E28]"
-                    >
-                      FREEZME200
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCouponCode("MUMBAI15")}
-                      className="font-mono-data border border-[#E5DDD0] bg-[#FAF7F2] px-2 py-0.5 text-[10px] font-semibold hover:border-[#D94E28]"
-                    >
-                      MUMBAI15
-                    </button>
-                  </div>
+              {/* Coupon */}
+              <div className="space-y-2.5 border border-[#E5DDD0] bg-white p-4">
+                <label
+                  htmlFor="checkout-coupon"
+                  className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#141312]"
+                >
+                  <Ticket className="h-3.5 w-3.5 text-[#D94E28]" />
+                  Coupon code
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="checkout-coupon"
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => {
+                      setCouponCode(e.target.value);
+                      setCouponResult(null);
+                    }}
+                    placeholder="Have a code?"
+                    className="font-mono-data flex-1 border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-xs uppercase text-[#141312]"
+                  />
+                  <button
+                    type="button"
+                    disabled={couponChecking || !couponCode.trim()}
+                    onClick={() => void applyCoupon()}
+                    className="border border-[#141312] bg-white px-3.5 py-2 text-xs font-semibold text-[#141312] transition hover:bg-[#141312] hover:text-white disabled:opacity-50"
+                  >
+                    {couponChecking ? "Checking…" : "Apply"}
+                  </button>
                 </div>
-                <input
-                  type="text"
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value)}
-                  placeholder="Enter FREEZME200 or MUMBAI15"
-                  className="font-mono-data w-full border border-[#E5DDD0] bg-[#FAF7F2] px-3 py-2 text-xs uppercase text-[#141312]"
-                />
+                {couponResult && (
+                  <p
+                    role="status"
+                    className={`text-[11px] font-medium ${couponResult.ok ? "text-[#236B4E]" : "text-[#B93D1B]"}`}
+                  >
+                    {couponResult.ok
+                      ? `Coupon applied: −${formatInr(couponResult.discountInr)}`
+                      : couponResult.error}
+                  </p>
+                )}
               </div>
 
               {/* Passport Points Redemption */}
@@ -705,7 +669,7 @@ export function BookingCheckoutModal({
                 </div>
                 <div className="flex justify-between text-[#5A544C]">
                   <span>
-                    Convenience Fee{" "}
+                    Convenience fee{" "}
                     {isPro && rawFeePreview > 0 && (
                       <span className="font-mono-data text-[10px] font-bold text-[#236B4E]">
                         (Waived · Passport Pro)
@@ -742,7 +706,7 @@ export function BookingCheckoutModal({
                 )}
                 {(partnerDiscountPreview > 0 || estimatedCoupon > 0) && (
                   <div className="flex justify-between text-[#236B4E]">
-                    <span>Partner &amp; Coupon Savings</span>
+                    <span>Offer &amp; coupon savings</span>
                     <span className="font-mono-data">
                       −{formatInr(partnerDiscountPreview + estimatedCoupon)}
                     </span>
@@ -755,20 +719,22 @@ export function BookingCheckoutModal({
                   </div>
                 )}
                 <div className="flex justify-between border-t border-[#E5DDD0] pt-2 text-sm font-bold text-[#141312]">
-                  <span>Estimated Total</span>
+                  <span>Estimated total</span>
                   <span className="font-mono-data">{formatInr(estimatedTotal)}</span>
                 </div>
+                <p className="text-right text-[11px] text-[#5A544C]">Includes GST and all fees</p>
               </div>
 
-              {/* Inline 401 Passwordless Email OTP + Sandbox Demo Login */}
+              {/* Inline email-code sign-in */}
               {needsAuth && (
-                <div className="border border-[#D94E28] bg-[#FFFDF9] p-4 space-y-3">
+                <div ref={authBoxRef} className="border border-[#D94E28] bg-[#FFFDF9] p-4 space-y-3">
                   <p className="text-xs font-semibold text-[#141312]">
-                    Instant 1-step email verification (no password needed) to lock your 10:00 hold:
+                    Verify your email to hold your seats (no password needed):
                   </p>
 
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
+                      ref={otpEmailRef}
                       type="email"
                       value={otpEmail}
                       onChange={(e) => {
@@ -814,26 +780,15 @@ export function BookingCheckoutModal({
                     <p className="text-[11px] font-medium text-[#236B4E]">{otpMessage}</p>
                   )}
 
-                  {liveGatewayMode === "sandbox-sim" && (
-                    <button
-                      type="button"
-                      disabled={authSwitching}
-                      onClick={() => void handleDemoConsumerAndProceed()}
-                      className="flex w-full items-center justify-center gap-2 bg-[#1A2130] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#D94E28]"
-                    >
-                      {authSwitching ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <UserCheck className="h-3.5 w-3.5 text-[#C98A2C]" />
-                      )}
-                      Continue as Demo Consumer Aarav (Instant Lock)
-                    </button>
-                  )}
                 </div>
               )}
 
               {error && (
-                <div className="border border-[#D94E28]/40 bg-[#D94E28]/10 px-3.5 py-2.5 text-xs font-medium text-[#B93D1B]">
+                <div
+                  ref={errorRef}
+                  role="alert"
+                  className="border border-[#D94E28]/40 bg-[#D94E28]/10 px-3.5 py-2.5 text-xs font-medium text-[#B93D1B]"
+                >
                   {error}
                 </div>
               )}
@@ -856,7 +811,7 @@ export function BookingCheckoutModal({
               ) : (
                 <Timer className="h-4 w-4" />
               )}
-              Reserve 10:00 Hold · {formatInr(estimatedTotal)}
+              Hold my seats · {formatInr(estimatedTotal)}
             </button>
           </div>
         )}

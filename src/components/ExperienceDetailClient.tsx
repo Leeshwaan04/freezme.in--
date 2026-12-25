@@ -1,18 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  Loader2,
-  RefreshCw,
-  ShieldCheck,
-  Ticket,
-  Users,
-} from "lucide-react";
+import { CheckCircle2, Clock, Loader2, RefreshCw, ShieldCheck, Ticket, Users } from "lucide-react";
 import { BookingCheckoutModal } from "@/components/BookingCheckoutModal";
+import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
 import {
   formatInr,
   type BookingRecord,
@@ -45,28 +38,42 @@ export function ExperienceDetailClient({
   const [partySize, setPartySize] = useState(2);
   const [selectedOffer, setSelectedOffer] = useState<ComparedOffer | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRecord | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [showBookBar, setShowBookBar] = useState(false);
+
+  // Phones: until the slot picker is on screen, keep the price and a way to it in reach
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowBookBar(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const lowestPrice = offers.length > 0 ? Math.min(...offers.map((o) => o.finalPriceInr)) : null;
 
   async function handleRefreshOffers() {
     setRefreshing(true);
     setError(null);
     try {
-      const res = await fetch(
-        `/api/experiences/${encodeURIComponent(experience.id)}/live-offers`,
-        { cache: "no-store" }
-      );
+      const res = await fetch(`/api/experiences/${encodeURIComponent(experience.id)}/live-offers`, {
+        cache: "no-store",
+      });
       const data = (await res.json()) as {
         offers?: ComparedOffer[];
         checkedAt?: string;
         error?: string;
       };
       if (!res.ok) {
-        setError(data.error || "Could not refresh live supplier availability.");
+        setError(data.error || "Could not refresh availability.");
         return;
       }
       setOffers(data.offers ?? []);
       setCheckedAt(data.checkedAt || new Date().toISOString());
     } catch {
-      setError("Network error while querying partner adapters.");
+      setError("Network error. Please try again.");
     } finally {
       setRefreshing(false);
     }
@@ -74,19 +81,68 @@ export function ExperienceDetailClient({
 
   return (
     <section
-      aria-label="Live Supplier Comparison"
-      className="rounded-2xl border border-[#E5DDD0] bg-white p-5 sm:p-7 shadow-sm space-y-5"
+      ref={sectionRef}
+      id="book"
+      aria-label="Book this experience"
+      className="scroll-mt-24 rounded-2xl border border-[#E5DDD0] bg-white p-5 sm:p-7 shadow-sm space-y-5"
     >
+      {/* Phone quick-booking bar, rendered into <body> so no surrounding layout can shift it off the bottom edge */}
+      {showBookBar &&
+        createPortal(
+          <div
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5DDD0] bg-white px-4 py-3 shadow-[0_-6px_20px_rgba(20,19,18,0.08)] lg:hidden"
+            style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+            role="region"
+            aria-label="Quick booking"
+          >
+            <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+              <div className="min-w-0">
+                {lowestPrice !== null ? (
+                  <>
+                    <p className="font-mono-data text-base font-bold text-[#141312]">
+                      From {formatInr(lowestPrice)}
+                      <span className="text-xs font-normal text-[#5A544C]">/person</span>
+                    </p>
+                    <p className="truncate text-[11px] text-[#5A544C]">
+                      {offers.length} {offers.length === 1 ? "slot" : "slots"} open · GST and fees
+                      included
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-semibold text-[#141312]">Not open for booking yet</p>
+                    <p className="truncate text-[11px] text-[#5A544C]">
+                      Get ₹200 off when it opens
+                    </p>
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  sectionRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  })
+                }
+                className="shrink-0 rounded-xl bg-[#D94E28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#B93D1B]"
+              >
+                {lowestPrice !== null ? "Pick a slot" : "Get notified"}
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EFE8DC] pb-4">
         <div>
           <p className="font-mono-data text-[11px] uppercase tracking-[0.16em] text-[#D94E28]">
-            USP 3 · One Experience, Multiple Suppliers
+            Book your seats
           </p>
           <h2 className="font-serif-display text-2xl sm:text-3xl text-[#141312] mt-0.5">
-            Compare Live Slots, Offers &amp; Fees
+            Pick a slot
           </h2>
           <p className="text-xs text-[#5A544C] mt-1">
-            Last synced{" "}
+            Availability checked{" "}
             <span className="font-mono-data" suppressHydrationWarning>
               {new Date(checkedAt).toLocaleTimeString("en-IN", {
                 hour: "2-digit",
@@ -95,7 +151,7 @@ export function ExperienceDetailClient({
               })}{" "}
               IST
             </span>{" "}
-            · All-in per-person pricing including partner convenience fees.
+            · Prices are per person and include all fees.
           </p>
         </div>
 
@@ -128,7 +184,7 @@ export function ExperienceDetailClient({
             ) : (
               <RefreshCw className="h-3.5 w-3.5" />
             )}
-            Refresh Live Slots
+            Refresh availability
           </button>
         </div>
       </div>
@@ -139,11 +195,12 @@ export function ExperienceDetailClient({
             <CheckCircle2 className="h-5 w-5 text-[#1B6B4A] shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-bold text-[#141312]">
-                Booking Confirmed · {confirmedBooking.freezmeBookingCode}
+                Booking confirmed · {confirmedBooking.freezmeBookingCode}
               </p>
               <p className="text-xs text-[#5A544C]">
                 Total paid {formatInr(confirmedBooking.totalPaidInr)} across{" "}
-                {confirmedBooking.quantity} ticket(s).
+                {confirmedBooking.quantity} guest
+                {confirmedBooking.quantity > 1 ? "s" : ""}.
               </p>
             </div>
           </div>
@@ -151,7 +208,7 @@ export function ExperienceDetailClient({
             href="/bookings"
             className="inline-flex items-center justify-center rounded-lg bg-[#141312] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D94E28] transition"
           >
-            View My Booking
+            View my booking
           </Link>
         </div>
       )}
@@ -164,9 +221,9 @@ export function ExperienceDetailClient({
 
       <div className="rounded-xl border border-[#C98A2C]/40 bg-[#FFFDF8] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="text-[#141312]">
-          Save ₹200 instantly with coupon{" "}
-          <strong className="font-mono-data text-[#D94E28]">FREEZME200</strong> (orders ₹999+) or{" "}
-          <strong className="font-mono-data text-[#D94E28]">MUMBAI15</strong> (15% off ₹1,500+).
+          Save ₹200 with coupon{" "}
+          <strong className="font-mono-data text-[#D94E28]">FREEZME200</strong> on orders ₹999+
+          (once per account).
         </span>
         <Link href="/passport" className="font-semibold text-[#1B6B4A] hover:underline">
           ₹0 fees with Passport Pro →
@@ -174,15 +231,20 @@ export function ExperienceDetailClient({
       </div>
 
       {offers.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#D9CEBE] bg-[#FAF6F0] p-6 text-center space-y-2">
-          <p className="text-sm font-semibold text-[#141312]">
-            No live bookable inventory synced right now
-          </p>
-          <p className="text-xs text-[#5A544C]">
-            Catalog indicative price starts around {formatInr(experience.indicativePriceInr)}/person
-            via {experience.primaryPartner.name}. Indicative catalog pricing is never billed without
-            a live confirmed supplier slot.
-          </p>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-dashed border-[#D9CEBE] bg-[#FAF6F0] p-6 text-center space-y-2">
+            <p className="text-sm font-semibold text-[#141312]">Not open for online booking yet</p>
+            <p className="text-xs text-[#5A544C]">
+              {experience.title} is on our Mumbai list (around{" "}
+              {formatInr(experience.indicativePriceInr)} per person), but the venue hasn&apos;t
+              opened bookable slots on Freezme yet. We never charge for anything we can&apos;t
+              confirm.
+            </p>
+          </div>
+          <LeadMagnetStrip
+            defaultNeighborhood={experience.neighborhood}
+            compactTitle={`Tell me when ${experience.title} opens for booking`}
+          />
         </div>
       ) : (
         <div className="space-y-3">
@@ -192,9 +254,7 @@ export function ExperienceDetailClient({
               <div
                 key={offer.slotId}
                 className={`rounded-2xl border p-4 sm:p-5 transition ${
-                  isCheapest
-                    ? "border-[#1B6B4A] bg-[#F7FCF9]"
-                    : "border-[#E5DDD0] bg-[#FAF6F0]/60"
+                  isCheapest ? "border-[#1B6B4A] bg-[#F7FCF9]" : "border-[#E5DDD0] bg-[#FAF6F0]/60"
                 }`}
               >
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -203,21 +263,17 @@ export function ExperienceDetailClient({
                       <span className="font-bold text-base text-[#141312]">
                         {offer.supplierDisplayName}
                       </span>
-                      {isCheapest && (
+                      {isCheapest && offers.length > 1 && (
                         <span className="rounded-full bg-[#1B6B4A] px-2.5 py-0.5 font-mono-data text-[10px] font-semibold uppercase tracking-wider text-white">
-                          Best Value
+                          Lowest price
                         </span>
                       )}
                       {offer.isLiveConfirmed ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-white border border-[#1B6B4A]/30 px-2 py-0.5 text-[11px] font-medium text-[#1B6B4A]">
                           <ShieldCheck className="h-3 w-3" />
-                          Live Verified
+                          Confirmed by venue
                         </span>
-                      ) : (
-                        <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                          Indicative Cache
-                        </span>
-                      )}
+                      ) : null}
                       {offer.offerLabel && (
                         <span className="rounded-full bg-[#D94E28]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#D94E28]">
                           {offer.offerLabel}
@@ -233,7 +289,7 @@ export function ExperienceDetailClient({
                       <span>
                         Base {formatInr(offer.basePriceInr)} + Fee{" "}
                         {offer.convenienceFeeInr === 0 ? (
-                          <strong className="text-[#1B6B4A]">₹0 (Zero Fee)</strong>
+                          <strong className="text-[#1B6B4A]">₹0</strong>
                         ) : (
                           formatInr(offer.convenienceFeeInr)
                         )}
@@ -264,26 +320,14 @@ export function ExperienceDetailClient({
                       </p>
                     </div>
 
-                    {offer.supportsUnifiedCheckout ? (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedOffer(offer)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#141312] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] transition shrink-0"
-                      >
-                        <Ticket className="h-3.5 w-3.5" />
-                        Book Instant Seat
-                      </button>
-                    ) : offer.affiliateUrl ? (
-                      <a
-                        href={offer.affiliateUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#141312] px-4 py-2.5 text-xs font-semibold text-[#141312] hover:bg-[#141312] hover:text-white transition shrink-0"
-                      >
-                        Open Partner
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOffer(offer)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#141312] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] transition shrink-0"
+                    >
+                      <Ticket className="h-3.5 w-3.5" />
+                      Book seats
+                    </button>
                   </div>
                 </div>
               </div>
@@ -299,8 +343,9 @@ export function ExperienceDetailClient({
           defaultQuantity={partySize}
           onClose={() => setSelectedOffer(null)}
           onConfirmed={(booking) => {
+            // Keep the checkout open so the customer sees their receipt; just refresh seat counts behind it.
             setConfirmedBooking(booking);
-            setSelectedOffer(null);
+            void handleRefreshOffers();
           }}
         />
       )}

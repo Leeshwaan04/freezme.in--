@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/global-setup.ts",
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
@@ -32,7 +33,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "FREEZME_ENABLE_DEMO_MODE=true npm run start -- -p 3099",
+    command:
+      // FREEZME_LLM_PROVIDER=local: plans come from the local experience graph, so runs are
+      // repeatable and never spend model calls.
+      "FREEZME_E2E_TEST_MODE=true FREEZME_E2E_RELAX_RATE_LIMITS=true FREEZME_LLM_PROVIDER=local FREEZME_ADMIN_EMAILS=e2e-admin@example.test npm run start -- -p 3099",
     url: "http://127.0.0.1:3099/api/health",
     reuseExistingServer: false,
     timeout: 60_000,

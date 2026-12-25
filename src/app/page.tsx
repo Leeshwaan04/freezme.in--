@@ -28,14 +28,17 @@ export default async function HomePage({
         userId: user?.id,
         logSearch: false,
       }),
+      // Only curated plans (they have a public slug). Plans generated from a visitor's
+      // prompt are private to that visitor and must never become everyone's homepage.
       prisma.itinerary.findFirst({
+        where: { slug: { not: null } },
         include: {
           stops: {
             include: { experience: true, slot: true },
             orderBy: { stepOrder: "asc" },
           },
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: { createdAt: "asc" },
       }),
       prisma.groupPlan.findMany({
         where: { isOpenMeetup: true },

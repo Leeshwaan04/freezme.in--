@@ -17,7 +17,6 @@ interface AuthContextValue {
   openAuthModal: () => void;
   closeAuthModal: () => void;
   refreshUser: () => Promise<AuthUser | null>;
-  loginWithDemo: (role: "CONSUMER" | "PARTNER" | "ADMIN") => Promise<AuthUser | null>;
   logout: () => Promise<void>;
 }
 
@@ -71,24 +70,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const loginWithDemo = useCallback(
-    async (role: "CONSUMER" | "PARTNER" | "ADMIN"): Promise<AuthUser | null> => {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ demoRole: role }),
-      });
-      if (!res.ok) {
-        return null;
-      }
-      const data = (await res.json()) as { user: AuthUser };
-      setUser(data.user);
-      setAuthModalOpen(false);
-      return data.user;
-    },
-    []
-  );
-
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
@@ -103,7 +84,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         openAuthModal: () => setAuthModalOpen(true),
         closeAuthModal: () => setAuthModalOpen(false),
         refreshUser,
-        loginWithDemo,
         logout,
       }}
     >

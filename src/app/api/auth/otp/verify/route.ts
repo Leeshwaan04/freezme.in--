@@ -7,6 +7,8 @@ import {
   createUserSession,
   getPassportBalance,
   hashPassword,
+  isAdminEmail,
+  resolveEffectiveRole,
   setSessionCookie,
 } from "@/lib/auth";
 import { verifyEmailOtpHash } from "@/lib/auth-otp";
@@ -86,7 +88,7 @@ export async function POST(req: Request) {
           name: derivedName,
           email,
           passwordHash: hashPassword(crypto.randomBytes(24).toString("hex")),
-          role: UserRole.CONSUMER,
+          role: isAdminEmail(email) ? UserRole.ADMIN : UserRole.CONSUMER,
           preferenceProfile: {
             create: {
               preferredMoods: ["date-night", "fun-with-friends"],
@@ -103,7 +105,7 @@ export async function POST(req: Request) {
               pointsDelta: 500,
               type: LedgerEntryType.BONUS,
               category: "ONBOARDING",
-              description: "Welcome bonus — Passwordless Freezme Passport",
+              description: "Welcome bonus — Freezme Passport",
             },
           },
         },
@@ -128,7 +130,7 @@ export async function POST(req: Request) {
         id: user.id,
         email: user.email,
         name: user.name,
-        role: user.role,
+        role: resolveEffectiveRole(user.email, user.role),
         partnerId: user.partnerId,
         partnerName: user.partner?.name ?? null,
         passportBalance,

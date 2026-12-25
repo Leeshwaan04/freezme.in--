@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { initiateBookingHold } from "@/lib/bookings/orchestrator";
+import { toCustomerBooking } from "@/lib/bookings/serialize";
 import { recordAnalyticsEvent } from "@/lib/analytics/track";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
 
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json(
-        { error: "Please sign in (or click Demo Consumer Login) to reserve a slot." },
+        { error: "Please sign in to reserve a slot." },
         { status: 401 }
       );
     }
@@ -59,7 +60,10 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json(result, { status: result.idempotentReplay ? 200 : 201 });
+    return NextResponse.json(
+      { ...result, booking: toCustomerBooking(result.booking) },
+      { status: result.idempotentReplay ? 200 : 201 }
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to initiate booking hold.";
     return NextResponse.json({ error: message }, { status: 400 });

@@ -2,12 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { confirmBookingPayment } from "@/lib/bookings/orchestrator";
+import { toCustomerBooking } from "@/lib/bookings/serialize";
 
 const confirmSchema = z.object({
-  gateway: z.enum(["DODO_LIVE", "RAZORPAY_LIVE", "RAZORPAY_SIM", "CASHFREE_SIM"]).optional(),
-  razorpayOrderId: z.string().optional(),
-  razorpayPaymentId: z.string().optional(),
-  razorpaySignature: z.string().optional(),
+  gateway: z.enum(["DODO_LIVE", "E2E_TEST"]).optional(),
   dodoSessionId: z.string().optional(),
   dodoPaymentId: z.string().optional(),
 });
@@ -32,7 +30,7 @@ export async function POST(
       ...(parsed.success ? parsed.data : {}),
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, booking: toCustomerBooking(result.booking) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to confirm booking.";
     return NextResponse.json({ error: message }, { status: 400 });
