@@ -22,6 +22,14 @@ export default function RefundPolicyPage() {
       }
     >
       <section>
+        <h2>Freezme Crews</h2>
+        <p>
+          Joining a crew is free, so there is nothing to refund. What you order at the venue is paid to the venue, and
+          its own terms apply. If you can&apos;t make it, tell us from your crew page so someone else can have the seat.
+        </p>
+      </section>
+
+      <section>
         <h2>Bookings made on other sites</h2>
         <p>
           This policy covers bookings you pay for on Freezme. If you followed a &ldquo;Book on &hellip;&rdquo; link and

@@ -52,7 +52,7 @@ export default async function MumbaiItinerariesDirectoryPage() {
           each stop, see bookable slots, or customize it in the planner.
         </p>
         <Link
-          href="/"
+          href="/explore"
           className="inline-flex items-center gap-2 rounded-xl bg-[#141312] px-5 py-3 text-xs font-semibold text-white hover:bg-[#D94E28] transition"
         >
           <Compass className="h-4 w-4" />

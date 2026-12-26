@@ -3,29 +3,28 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, Award, LogOut, UserCircle2, MapPin } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
-const BASE_NAV_ITEMS = [
-  { href: "/", label: "Discover" },
-  { href: "/itineraries", label: "Itineraries" },
-  { href: "/plans", label: "Group Plans" },
-  { href: "/bookings", label: "Bookings" },
-  { href: "/passport", label: "Passport" },
+const CREW_LINKS = [
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#safety", label: "Safety" },
+  { href: "/#faq", label: "FAQ" },
 ];
+
+function Wordmark() {
+  return (
+    <Link href="/" className="flex items-baseline gap-1.5 leading-none" aria-label="Freezme home">
+      <span className="font-serif-display text-[26px] tracking-tight text-ink">FREEZME</span>
+      <span className="h-1.5 w-1.5 rounded-full bg-terracotta" aria-hidden="true" />
+    </Link>
+  );
+}
 
 export function Navbar() {
   const pathname = usePathname();
   const { user, openAuthModal, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  const NAV_ITEMS = [
-    ...BASE_NAV_ITEMS,
-    ...(user?.role === "PARTNER" || user?.role === "ADMIN"
-      ? [{ href: "/business", label: "Venue Portal" }]
-      : [{ href: "/business", label: "List Your Venue" }]),
-    ...(user?.role === "ADMIN" ? [{ href: "/admin", label: "Admin" }] : []),
-  ];
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -36,176 +35,154 @@ export function Navbar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
 
-  const isActive = (href: string) => {
-    if (href === "/") return pathname === "/";
-    return pathname === href || pathname.startsWith(`${href}/`);
-  };
+  // The quiz is a focused flow: just the wordmark and a way out, on the quiz's own column. It
+  // scrolls away so the quiz's progress band can take the top of the screen.
+  if (pathname === "/join") {
+    return (
+      <header className="border-b border-border-archival bg-canvas">
+        <div className="mx-auto flex h-16 max-w-2xl items-center justify-between px-5 sm:px-6">
+          <Wordmark />
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-ink-muted transition hover:text-ink"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+            Exit
+          </Link>
+        </div>
+      </header>
+    );
+  }
+
+  const firstName = user?.name.split(" ")[0] ?? "";
+  const links = [
+    ...CREW_LINKS,
+    ...(user ? [{ href: "/my-crew", label: "My crew" }] : []),
+    ...(user?.role === "ADMIN" ? [{ href: "/admin", label: "Admin" }] : []),
+  ];
+  const isActive = (href: string) => !href.includes("#") && (pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E5DDD0] bg-[#FAF7F2]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-        {/* Wordmark + City */}
-        <div className="flex items-center gap-3 min-w-0 shrink-0">
-          <Link href="/" className="group flex flex-col leading-none shrink-0">
-            <span className="flex items-baseline gap-1.5">
-              <span className="font-serif-display text-2xl sm:text-[26px] tracking-tight text-[#141312]">
-                FREEZME
-              </span>
-              <span className="h-1.5 w-1.5 rounded-full bg-[#D94E28]" aria-hidden="true" />
-            </span>
-            <span className="hidden sm:block text-[9px] font-medium uppercase tracking-[0.15em] text-[#5A544C] whitespace-nowrap">
-              Your life. More experiences.
-            </span>
-          </Link>
+    <header className="sticky top-0 z-40 border-b border-border-archival bg-canvas">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-8">
+        <Wordmark />
 
-          <span className="hidden xl:inline-flex items-center gap-1.5 border border-[#E5DDD0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#5A544C] whitespace-nowrap shrink-0">
-            <MapPin className="h-3 w-3 text-[#D94E28]" />
-            <span>Mumbai</span>
-            <span className="font-mono-data text-[10px] text-[#236B4E]">● LIVE</span>
-          </span>
-        </div>
-
-        {/* Desktop Nav */}
-        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-0.5 shrink-0">
-          {NAV_ITEMS.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`px-2.5 py-2 text-xs font-semibold tracking-wide transition border-b-2 whitespace-nowrap ${
-                  active
-                    ? "border-[#D94E28] text-[#141312]"
-                    : "border-transparent text-[#5A544C] hover:text-[#141312]"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+        <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
+          {links.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive(item.href) ? "page" : undefined}
+              className={`px-3 py-2 text-sm font-medium transition ${
+                isActive(item.href)
+                  ? "text-ink underline decoration-ink decoration-2 underline-offset-[6px]"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
         </nav>
 
-        {/* Right Controls */}
-        <div className="flex items-center gap-2 shrink-0">
-          {user ? (
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <Link
-                href="/passport"
-                className="inline-flex items-center gap-1 border border-[#C98A2C]/40 bg-[#C98A2C]/12 px-2 py-1.5 text-xs font-semibold text-[#141312] transition hover:bg-[#C98A2C]/20 whitespace-nowrap"
-                title="View Freezme Passport"
-              >
-                <Award className="h-3.5 w-3.5 text-[#C98A2C] shrink-0" />
-                <span className="font-mono-data">
-                  {user.passportBalance.toLocaleString("en-IN")} pts
-                </span>
-                {user.passportProActive && (
-                  <span className="bg-[#141312] px-1 py-0.5 font-mono-data text-[9px] font-bold uppercase text-[#F4D08A]">
-                    PRO
-                  </span>
-                )}
-              </Link>
-
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="hidden items-center gap-3 lg:flex">
+            {user ? (
+              <>
+                <span className="max-w-[120px] truncate text-sm font-semibold text-ink">{firstName}</span>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="text-sm font-medium text-ink-muted underline-offset-4 transition hover:text-ink hover:underline"
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 onClick={openAuthModal}
-                className="hidden sm:inline-flex items-center gap-1.5 border border-[#E5DDD0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#141312] transition hover:border-[#141312] whitespace-nowrap"
+                className="px-2 py-2 text-sm font-semibold text-ink underline-offset-4 transition hover:underline"
               >
-                <UserCircle2 className="h-3.5 w-3.5 text-[#D94E28] shrink-0" />
-                <span className="max-w-[90px] truncate">{user.name.split(" ")[0]}</span>
-                <span className="font-mono-data text-[10px] uppercase text-[#5A544C]">
-                  {user.role}
-                </span>
+                Sign in
               </button>
+            )}
+          </div>
 
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="hidden sm:inline-flex border border-[#E5DDD0] bg-white p-1.5 text-[#5A544C] transition hover:border-[#141312] hover:text-[#141312]"
-                aria-label="Sign out"
-                title="Sign out"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={openAuthModal}
-              className="border border-[#141312] bg-[#141312] px-3 py-1.5 text-xs font-semibold text-[#FAF7F2] transition hover:bg-[#D94E28] hover:border-[#D94E28] whitespace-nowrap"
-            >
-              Sign in
-            </button>
-          )}
+          <Link
+            href="/join"
+            className="group inline-flex h-10 items-center gap-1.5 bg-terracotta-strong px-3.5 text-[13px] font-semibold text-white transition hover:bg-terracotta-hover sm:px-4 sm:text-sm"
+          >
+            Join a crew
+            <ArrowRight
+              className="hidden h-4 w-4 transition-transform group-hover:translate-x-0.5 sm:block"
+              aria-hidden="true"
+            />
+          </Link>
 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex lg:hidden border border-[#E5DDD0] bg-white p-2 text-[#141312]"
+            className="inline-flex h-10 w-10 items-center justify-center border border-border-archival bg-surface text-ink lg:hidden"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
+            aria-controls="mobile-menu"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-[#E5DDD0] bg-[#FAF7F2] px-4 py-4 space-y-3">
-          <div className="flex items-center justify-between text-xs text-[#5A544C] pb-2 border-b border-[#E5DDD0]">
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 text-[#D94E28]" />
-              Mumbai plans you can book
-            </span>
-            {user && (
-              <span className="font-mono-data text-[#141312]">
-                {user.name.split(" ")[0]} ({user.role})
-              </span>
-            )}
-          </div>
-
-          <nav className="grid grid-cols-2 gap-2" aria-label="Mobile navigation">
-            {NAV_ITEMS.map((item) => {
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={`border px-3 py-2.5 text-xs font-semibold transition ${
-                    active
-                      ? "border-[#D94E28] bg-white text-[#D94E28]"
-                      : "border-[#E5DDD0] bg-white text-[#141312]"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
+        <div id="mobile-menu" className="border-t border-border-archival bg-canvas px-5 pb-6 pt-2 lg:hidden">
+          <nav aria-label="Mobile navigation">
+            <ul className="divide-y divide-border-archival">
+              {links.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                    className="flex min-h-12 items-center justify-between font-serif-display text-2xl text-ink"
+                  >
+                    {item.label}
+                    <ArrowRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </nav>
 
-          <div className="flex items-center gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                openAuthModal();
-              }}
-              className="flex-1 border border-[#141312] bg-[#141312] px-3 py-2 text-xs font-semibold text-white"
-            >
-              {user ? "Account" : "Sign in"}
-            </button>
-            {user && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  void logout();
-                }}
-                className="border border-[#E5DDD0] bg-white px-3 py-2 text-xs font-semibold text-[#5A544C]"
-              >
-                Sign Out
-              </button>
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-archival pt-4">
+            {user ? (
+              <>
+                <span className="truncate text-sm text-ink-muted">
+                  Signed in as <strong className="font-semibold text-ink">{firstName}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    void logout();
+                  }}
+                  className="min-h-11 px-1 text-sm font-semibold text-ink underline underline-offset-4"
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="text-sm text-ink-muted">Already joined?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    openAuthModal();
+                  }}
+                  className="min-h-11 border border-ink px-4 text-sm font-semibold text-ink"
+                >
+                  Sign in
+                </button>
+              </>
             )}
           </div>
         </div>

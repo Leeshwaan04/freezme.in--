@@ -1,0 +1,390 @@
+"use client";
+
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { ArrowRight, Loader2, RotateCcw } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
+import { QuizButton } from "@/components/crews/QuizButton";
+import { ShareInvite } from "@/components/crews/ShareInvite";
+import { TableOfSix } from "@/components/crews/TableOfSix";
+import { joinLabels, splitCrewTime } from "@/components/crews/format";
+import { CREW_AREAS, CREW_FORMATS, labelFor } from "@/lib/crews/quiz";
+import type { CrewMeResponse, CrewSeatStatusView, CrewSeatView } from "@/lib/crews/types";
+
+const STATUS: Record<CrewSeatStatusView, { label: string; dot: string; text: string }> = {
+  REQUESTED: {
+    label: "Seat asked for \u2014 your crew is confirmed a day before",
+    dot: "bg-saffron",
+    text: "text-ink",
+  },
+  CONFIRMED: { label: "Confirmed", dot: "bg-sage", text: "text-sage font-semibold" },
+  CANCELLED: { label: "Cancelled", dot: "bg-ink-muted/40", text: "text-ink-muted" },
+  ATTENDED: { label: "You went", dot: "bg-ink", text: "text-ink" },
+  NO_SHOW: { label: "Missed", dot: "bg-ink-muted", text: "text-ink-muted" },
+};
+
+type Load =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; data: CrewMeResponse; loadedAt: number };
+
+function PageFrame({ children }: { children: ReactNode }) {
+  return <div className="mx-auto max-w-7xl px-5 pb-8 pt-10 sm:px-6 sm:pt-16 lg:px-8">{children}</div>;
+}
+
+function LoadingView() {
+  return (
+    <PageFrame>
+      <div aria-busy="true" aria-label="Loading your crew" className="space-y-6">
+        <div className="h-14 w-72 max-w-full bg-sand motion-safe:animate-pulse" />
+        <div className="h-5 w-96 max-w-full bg-sand/80 motion-safe:animate-pulse" />
+        <div className="mt-12 h-36 border border-border-archival bg-surface/70 motion-safe:animate-pulse" />
+      </div>
+    </PageFrame>
+  );
+}
+
+function SignedOutView({ onSignIn }: { onSignIn: () => void }) {
+  return (
+    <PageFrame>
+      <div className="grid items-center gap-10 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <h1 className="font-serif-display text-5xl leading-none text-ink sm:text-6xl">Your crew</h1>
+          <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-muted">
+            Sign in with the email you used for the quiz to see your Saturdays, or to free your seat if you can&rsquo;t
+            make it.
+          </p>
+          <div className="mt-8 flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="inline-flex h-12 items-center justify-center border border-ink bg-ink px-6 text-[15px] font-semibold text-canvas transition-colors hover:bg-ink/85"
+            >
+              Sign in
+            </button>
+            <Link
+              href="/join"
+              className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink underline decoration-border-archival decoration-2 underline-offset-[6px] hover:decoration-ink"
+            >
+              New here? Take the 2-minute quiz
+            </Link>
+          </div>
+        </div>
+        <div className="hidden lg:col-span-5 lg:block">
+          <TableOfSix filled={0} you className="mx-auto w-64" />
+        </div>
+      </div>
+    </PageFrame>
+  );
+}
+
+function SeatRow({
+  seat,
+  loadedAt,
+  confirming,
+  cancelling,
+  error,
+  onAsk,
+  onKeep,
+  onCancel,
+}: {
+  seat: CrewSeatView;
+  loadedAt: number;
+  confirming: boolean;
+  cancelling: boolean;
+  error: string | null;
+  onAsk: () => void;
+  onKeep: () => void;
+  onCancel: () => void;
+}) {
+  const { day, time } = splitCrewTime(seat.slot.startsAt);
+  const status = STATUS[seat.status];
+  const canCancel =
+    (seat.status === "REQUESTED" || seat.status === "CONFIRMED") && new Date(seat.slot.startsAt).getTime() > loadedAt;
+
+  return (
+    <li className="border-b border-border-archival py-6">
+      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-[10rem_1fr]">
+        <p className="font-mono-data text-xs uppercase tracking-[0.12em] text-ink-muted sm:text-[13px]">
+          <span className="text-ink">{day}</span>
+          <span className="sm:hidden"> · </span>
+          <span className="sr-only hidden sm:inline">, </span>
+          <span className="sm:mt-1 sm:block">{time}</span>
+        </p>
+        <div>
+          <p
+            className={`font-serif-display text-3xl leading-tight ${
+              seat.status === "CANCELLED" ? "text-ink-muted line-through decoration-1" : "text-ink"
+            }`}
+          >
+            {seat.slot.formatLabel}
+          </p>
+          <p className="mt-1 text-[15px] text-ink-muted">{seat.slot.areaLabel}</p>
+          <p className={`mt-3 flex items-start gap-2 text-[15px] ${status.text}`}>
+            <span className={`mt-[0.45rem] h-2 w-2 shrink-0 rounded-full ${status.dot}`} aria-hidden="true" />
+            {status.label}
+          </p>
+
+          {canCancel && !confirming && (
+            <button
+              type="button"
+              onClick={onAsk}
+              className="mt-4 min-h-11 text-[15px] font-semibold text-ink underline decoration-border-archival decoration-2 underline-offset-[6px] transition hover:decoration-ink"
+            >
+              I can&rsquo;t make it
+            </button>
+          )}
+
+          {canCancel && confirming && (
+            <div className="mt-4 border border-ink bg-surface p-4" role="group" aria-label="Free your seat">
+              <p className="text-[15px] leading-relaxed text-ink">
+                Free your seat on {day} so someone else can have it?
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onCancel}
+                  disabled={cancelling}
+                  className="inline-flex h-11 items-center gap-2 bg-ink px-5 text-sm font-semibold text-canvas transition-colors hover:bg-ink/85 disabled:opacity-60"
+                >
+                  {cancelling && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />}
+                  Yes, free my seat
+                </button>
+                <button
+                  type="button"
+                  onClick={onKeep}
+                  disabled={cancelling}
+                  className="inline-flex h-11 items-center px-3 text-sm font-semibold text-ink underline underline-offset-4"
+                >
+                  Keep my seat
+                </button>
+              </div>
+              {error && (
+                <p role="alert" className="mt-3 text-sm font-medium text-terracotta-strong">
+                  {error}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function CrewView({ firstNameFallback }: { firstNameFallback: string }) {
+  const { refreshUser } = useAuth();
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const fetchMe = useCallback(
+    async (signal?: AbortSignal): Promise<Load | null> => {
+      try {
+        const res = await fetch("/api/crews/me", { cache: "no-store", signal });
+        if (res.status === 401) {
+          // The session ended: refreshing clears the user, and the page switches to "Sign in".
+          if (!(await refreshUser())) return null;
+          return { status: "error" };
+        }
+        if (!res.ok) return { status: "error" };
+        const data = (await res.json()) as CrewMeResponse;
+        return { status: "ready", data, loadedAt: Date.now() };
+      } catch {
+        return signal?.aborted ? null : { status: "error" };
+      }
+    },
+    [refreshUser]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchMe(controller.signal).then((next) => {
+      if (next && !controller.signal.aborted) setLoad(next);
+    });
+    return () => controller.abort();
+  }, [fetchMe]);
+
+  async function cancelSeat(seatId: string) {
+    setCancelling(seatId);
+    setCancelError(null);
+    try {
+      const res = await fetch(`/api/crews/seats/${encodeURIComponent(seatId)}/cancel`, { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { seats?: CrewSeatView[]; error?: string };
+      if (!res.ok || !data.seats) {
+        setCancelError(data.error || "Couldn\u2019t free your seat right now. Please try again.");
+        return;
+      }
+      const seats = data.seats;
+      setLoad((l) => (l.status === "ready" ? { ...l, data: { ...l.data, seats }, loadedAt: Date.now() } : l));
+      setConfirming(null);
+      setNotice("Your seat is free for someone else. Thanks for letting us know.");
+    } catch {
+      setCancelError("We couldn\u2019t reach Freezme. Check your connection and try again.");
+    } finally {
+      setCancelling(null);
+    }
+  }
+
+  if (load.status === "loading") return <LoadingView />;
+  if (load.status === "error") {
+    return (
+      <PageFrame>
+        <h1 className="font-serif-display text-5xl leading-none text-ink sm:text-6xl">Your crew</h1>
+        <div role="alert" className="mt-8 max-w-lg border border-dashed border-ink-muted/40 bg-surface/70 p-6">
+          <p className="text-[16px] text-ink">We couldn&rsquo;t load your crew right now.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoad({ status: "loading" });
+              void fetchMe().then((next) => {
+                if (next) setLoad(next);
+              });
+            }}
+            className="mt-3 inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-ink underline underline-offset-4"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            Try again
+          </button>
+        </div>
+      </PageFrame>
+    );
+  }
+
+  const { profile, seats } = load.data;
+
+  if (!profile) {
+    return (
+      <PageFrame>
+        <div className="grid items-center gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <h1 className="font-serif-display text-5xl leading-none text-ink sm:text-6xl">Hello, {firstNameFallback}.</h1>
+            <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-muted">
+              You haven&rsquo;t taken the quiz yet. It takes two minutes; then we match you with five people for a
+              Saturday in Mumbai.
+            </p>
+            <QuizButton size="lg" className="mt-8 w-full sm:w-auto" />
+          </div>
+          <div className="hidden lg:col-span-5 lg:block">
+            <TableOfSix filled={1} youLabel className="mx-auto w-64" />
+          </div>
+        </div>
+      </PageFrame>
+    );
+  }
+
+  const areaLabels = profile.areas.map((a) => labelFor(CREW_AREAS, a));
+
+  return (
+    <PageFrame>
+      <div className="flex items-end justify-between gap-6 border-b border-ink pb-8">
+        <div>
+          <p className="font-mono-data text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
+            Your crew
+          </p>
+          <h1 className="mt-3 font-serif-display text-5xl leading-none text-ink sm:text-6xl">Hello, {profile.firstName}.</h1>
+        </div>
+        <TableOfSix filled={1} compact className="hidden w-28 shrink-0 sm:block" />
+      </div>
+
+      <div className="mt-10 grid gap-12 lg:grid-cols-12 lg:gap-10">
+        <section aria-labelledby="saturdays-heading" className="lg:col-span-7">
+          <h2 id="saturdays-heading" className="font-serif-display text-3xl text-ink">
+            Your Saturdays
+          </h2>
+          <p role="status" className="mt-2 min-h-6 text-[15px] text-sage">
+            {notice}
+          </p>
+          {seats.length > 0 ? (
+            <ul className="mt-2 border-t border-border-archival">
+              {seats.map((seat) => (
+                <SeatRow
+                  key={seat.id}
+                  seat={seat}
+                  loadedAt={load.loadedAt}
+                  confirming={confirming === seat.id}
+                  cancelling={cancelling === seat.id}
+                  error={confirming === seat.id ? cancelError : null}
+                  onAsk={() => {
+                    setConfirming(seat.id);
+                    setCancelError(null);
+                    setNotice(null);
+                  }}
+                  onKeep={() => setConfirming(null)}
+                  onCancel={() => void cancelSeat(seat.id)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <div className="mt-2 border border-ink bg-surface px-5 py-6">
+              <p className="font-serif-display text-2xl leading-snug text-ink">
+                You&rsquo;re on the list for the next Saturday in {joinLabels(areaLabels)}.
+              </p>
+              <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">
+                We&rsquo;ll message you on WhatsApp and email when a crew is ready. First names and the place arrive a day
+                before.
+              </p>
+            </div>
+          )}
+        </section>
+
+        <aside aria-labelledby="answers-heading" className="lg:col-span-5">
+          <div className="border border-border-archival bg-sand/60 p-6 sm:p-7">
+            <h2 id="answers-heading" className="font-serif-display text-3xl text-ink">
+              Your answers
+            </h2>
+            <dl className="mt-5 divide-y divide-border-archival border-y border-border-archival text-[15px]">
+              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3">
+                <dt className="text-ink-muted">Areas</dt>
+                <dd className="text-ink">{areaLabels.join(", ")}</dd>
+              </div>
+              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3">
+                <dt className="text-ink-muted">Plans</dt>
+                <dd className="text-ink">{profile.formats.map((f) => labelFor(CREW_FORMATS, f)).join(", ")}</dd>
+              </div>
+              <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3">
+                <dt className="text-ink-muted">WhatsApp</dt>
+                <dd className="text-ink">
+                  Phone ending <span className="font-mono-data">····{profile.phoneLast4}</span>
+                </dd>
+              </div>
+              {profile.friendEmail && (
+                <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3">
+                  <dt className="text-ink-muted">With</dt>
+                  <dd className="break-all text-ink">{profile.friendEmail}</dd>
+                </div>
+              )}
+            </dl>
+            <Link
+              href="/join"
+              className="group mt-5 inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-ink"
+            >
+              Retake the quiz
+              <ArrowRight
+                className="h-4 w-4 text-ink transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </Link>
+          </div>
+          <ShareInvite className="mt-6" />
+        </aside>
+      </div>
+    </PageFrame>
+  );
+}
+
+export function MyCrew() {
+  const { user, loading, openAuthModal } = useAuth();
+
+  // Arriving from the end of the quiz (scrolled down), start at the top of the page.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  if (loading) return <LoadingView />;
+  if (!user) return <SignedOutView onSignIn={openAuthModal} />;
+  // Keyed by the person, so signing in as someone else starts a fresh load.
+  return <CrewView key={user.id} firstNameFallback={user.name.split(" ")[0] || "there"} />;
+}

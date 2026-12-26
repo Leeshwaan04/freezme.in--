@@ -198,7 +198,7 @@ export default async function ItineraryCanonicalPage({
             className="inline-flex items-center gap-2 rounded-xl bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] transition"
           />
           <Link
-            href={`/?prompt=${encodeURIComponent(plan.prompt)}`}
+            href={`/explore?prompt=${encodeURIComponent(plan.prompt)}`}
             className="inline-flex items-center gap-2 rounded-xl bg-[#D94E28] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#B93D1B] transition"
           >
             <Compass className="h-4 w-4" />

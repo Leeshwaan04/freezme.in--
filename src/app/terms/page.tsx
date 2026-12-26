@@ -5,7 +5,7 @@ import { getLegalDetails } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Terms of use",
-  description: "The terms for using Freezme to plan and book Mumbai experiences.",
+  description: "The terms for joining Freezme Crews and for using Freezme to plan and book Mumbai experiences.",
   alternates: { canonical: "/terms" },
 };
 
@@ -18,8 +18,9 @@ export default function TermsPage() {
       title="Terms of use"
       intro={
         <p>
-          These terms apply when you use {legal.brand} to plan, share or book experiences in Mumbai. The site is run
-          by {operator}. By creating an account or paying for a booking you agree to them.
+          These terms apply when you join a crew, or use {legal.brand} to plan, share or book experiences in Mumbai.
+          The site is run by {operator}. By creating an account, joining a crew or paying for a booking you agree to
+          them.
         </p>
       }
     >
@@ -34,6 +35,24 @@ export default function TermsPage() {
           Plans suggested by our planner are ideas. Before you pay, check the slot,
           date, time, guest count and price shown at checkout: that is what you are booking.
         </p>
+      </section>
+
+      <section id="crews">
+        <h2>Freezme Crews</h2>
+        <p>
+          A crew is a small group of people, matched from their quiz answers, who meet on a Saturday at a public place
+          such as a café, a comedy room, a karting track or a cinema.
+        </p>
+        <ul>
+          <li><strong>Joining is free.</strong> {legal.brand} does not charge for a seat. At the venue, each person orders and pays for their own food, drinks or ticket, directly to the venue and under its terms.</li>
+          <li>You must be 18 or older. Crews where drinks are likely are for people aged 25 and over, and the venue may ask for ID.</li>
+          <li>Asking for a seat is not a confirmed place. We match crews from everyone&apos;s answers and confirm a day before; we can&apos;t promise to seat everyone who asks.</li>
+          <li>Your crew sees your first name and the place you meet. We don&apos;t share your phone number or email with them.</li>
+          <li>Be kind and on time. No harassment, pressure or unwanted contact, no selling or recruiting, and follow the venue&apos;s rules. You can report anyone privately; a person reviews every report within 24 hours, and we may pause an account while we look into it, or remove it.</li>
+          <li>If you can&apos;t make it, tell us from your crew page so someone else gets the seat. If you miss 3 crews in 90 days without telling us, we pause your invites for 30 days.</li>
+          <li>&ldquo;See again&rdquo; picks are private. We only tell two people when both picked each other.</li>
+          <li>You travel to and from a crew on your own and are responsible for your own safety and belongings. The venue, not {legal.brand}, is responsible for what it serves and its premises.</li>
+        </ul>
       </section>
 
       <section>

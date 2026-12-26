@@ -567,7 +567,7 @@ export default function PassportPage() {
                       {saveMessage.text}
                     </span>
                     {saveMessage.ok && (
-                      <Link href="/" className="font-bold underline">
+                      <Link href="/explore" className="font-bold underline">
                         View Ranked Discover →
                       </Link>
                     )}

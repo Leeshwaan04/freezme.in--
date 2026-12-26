@@ -104,24 +104,26 @@ enum GraphRelationType {
 }
 
 model User {
-  id                String                     @id @default(cuid())
-  email             String                     @unique
-  name              String
-  passwordHash      String
-  role              UserRole                   @default(CONSUMER)
+  id                   String                     @id @default(cuid())
+  email                String                     @unique
+  name                 String
+  passwordHash         String
+  role                 UserRole                   @default(CONSUMER)
   phone                String?
   passportProActive    Boolean                    @default(false)
   passportProExpiresAt DateTime?
   partnerId            String?
-  partner           PartnerIntegration?        @relation(fields: [partnerId], references: [id])
-  sessions          Session[]
-  preferenceProfile CustomerPreferenceProfile?
-  passportEntries   PassportLedger[]
-  bookings          Booking[]
-  itineraries       Itinerary[]
-  groupPlans        GroupPlan[]
-  createdAt         DateTime                   @default(now())
-  updatedAt         DateTime                   @updatedAt
+  partner              PartnerIntegration?        @relation(fields: [partnerId], references: [id])
+  sessions             Session[]
+  preferenceProfile    CustomerPreferenceProfile?
+  passportEntries      PassportLedger[]
+  bookings             Booking[]
+  itineraries          Itinerary[]
+  groupPlans           GroupPlan[]
+  crewProfile          CrewProfile?
+  crewSeats            CrewSeat[]
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
 }
 
 model Session {
@@ -518,4 +520,61 @@ model MerchantLead {
   createdAt    DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// Freezme Crews: six quiz-matched people spend a Saturday together. Joining is free;
+// guests pay the venue directly for what they order, so no payment fields live here.
+enum CrewSeatStatus {
+  REQUESTED
+  CONFIRMED
+  CANCELLED
+  ATTENDED
+  NO_SHOW
+}
+
+model CrewProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName       String
+  phone           String
+  birthYear       Int
+  gender          String
+  areas           String[]
+  formats         String[]
+  answers         Json     @default("{}")
+  friendEmail     String?
+  marketingOptIn  Boolean  @default(false)
+  rulesAcceptedAt DateTime
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model CrewSlot {
+  id        String     @id @default(cuid())
+  startsAt  DateTime
+  area      String
+  format    String
+  note      String?
+  seats     Int        @default(24)
+  minAge    Int        @default(18)
+  isOpen    Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  crewSeats CrewSeat[]
+
+  @@index([startsAt])
+}
+
+model CrewSeat {
+  id        String         @id @default(cuid())
+  slotId    String
+  slot      CrewSlot       @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    CrewSeatStatus @default(REQUESTED)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([slotId, userId])
+  @@index([userId])
 }

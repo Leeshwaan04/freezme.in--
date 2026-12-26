@@ -356,7 +356,7 @@ export default async function ExperienceCanonicalPage({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#5A544C]">
-          <Link href="/" className="inline-flex items-center gap-1 hover:text-[#D94E28] font-medium">
+          <Link href="/explore" className="inline-flex items-center gap-1 hover:text-[#D94E28] font-medium">
             <ArrowLeft className="h-3.5 w-3.5" />
             Mumbai Discovery
           </Link>
@@ -455,7 +455,7 @@ export default async function ExperienceCanonicalPage({
                 </div>
 
                 <Link
-                  href={`/?prompt=${encodeURIComponent(
+                  href={`/explore?prompt=${encodeURIComponent(
                     `Plan an unforgettable evening around ${exp.title} in ${exp.neighborhood}`
                   )}`}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#FAF6F0] border border-[#D94E28]/40 px-3.5 py-2 text-xs font-semibold text-[#D94E28] hover:bg-[#D94E28] hover:text-white transition"

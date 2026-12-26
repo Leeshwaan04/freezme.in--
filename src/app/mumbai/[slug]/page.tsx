@@ -177,7 +177,7 @@ export default async function MumbaiGuidePage({
       <header className="rounded-3xl border border-[#E5DDD0] bg-white p-6 sm:p-10 shadow-sm space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
-            href="/"
+            href="/explore"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A544C] hover:text-[#D94E28]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -198,7 +198,7 @@ export default async function MumbaiGuidePage({
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <Link
-            href={`/?prompt=${encodeURIComponent(guide.conciergePrompt)}`}
+            href={`/explore?prompt=${encodeURIComponent(guide.conciergePrompt)}`}
             className="inline-flex items-center gap-2 rounded-xl bg-[#141312] px-5 py-3 text-sm font-semibold text-white hover:bg-[#D94E28] transition"
           >
             <Compass className="h-4 w-4" />

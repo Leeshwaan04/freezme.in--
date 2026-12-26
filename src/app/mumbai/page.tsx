@@ -69,7 +69,7 @@ export default function MumbaiGuidesHubPage() {
         </p>
         <div className="flex flex-wrap gap-3 pt-2">
           <Link
-            href="/"
+            href="/explore"
             className="inline-flex items-center gap-2 rounded-xl bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] transition"
           >
             <Compass className="h-4 w-4" />

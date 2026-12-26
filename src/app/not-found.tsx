@@ -17,7 +17,7 @@ export default function NotFound() {
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
         <Link
-          href="/"
+          href="/explore"
           className="inline-flex items-center bg-[#D94E28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#B93D1B]"
         >
           Plan my evening

@@ -184,7 +184,7 @@ export default function BookingsPage() {
         </div>
 
         <Link
-          href="/"
+          href="/explore"
           className="inline-flex items-center gap-1.5 border border-[#141312] bg-white px-4 py-2.5 text-xs font-semibold text-[#141312] transition hover:bg-[#141312] hover:text-white"
         >
           <Compass className="h-3.5 w-3.5 text-[#D94E28]" />
@@ -265,7 +265,7 @@ export default function BookingsPage() {
               <p className="text-sm text-[#5A544C]">
                 Pick a Mumbai experience, choose a slot, and we&apos;ll hold your seats for 10 minutes while you pay.
               </p>
-              <Link href="/" className="inline-block bg-[#D94E28] px-5 py-2.5 text-xs font-semibold text-white">
+              <Link href="/explore" className="inline-block bg-[#D94E28] px-5 py-2.5 text-xs font-semibold text-white">
                 Explore experiences
               </Link>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   ShieldCheck,
   Activity,
@@ -148,6 +149,12 @@ export default function AdminConsolePage() {
           </p>
         </div>
 
+        <Link
+          href="/admin/crews"
+          className="inline-flex items-center gap-2 self-start border border-[#141312] bg-white px-4 py-2.5 text-xs font-semibold text-[#141312] transition hover:bg-[#141312] hover:text-white sm:self-auto"
+        >
+          Crews: Saturdays &amp; sign-ups →
+        </Link>
       </div>
 
       {!isAdmin ? (

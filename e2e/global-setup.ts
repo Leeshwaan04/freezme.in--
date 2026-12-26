@@ -50,6 +50,8 @@ export default async function globalSetup() {
 
     // Fresh venue-entered inventory for the Habitat comedy listing
     const habitat = await prisma.experienceCatalog.findUniqueOrThrow({ where: { freezmeId: "FRZ-MUM-102" } });
+    // Crew Saturdays opened by earlier runs (their seats go with them)
+    await prisma.crewSlot.deleteMany({ where: { note: { startsWith: "e2e" } } });
     await prisma.booking.deleteMany({ where: { slot: { supplierProductRef: { startsWith: "E2E-" } } } });
     await prisma.liveInventorySlot.deleteMany({ where: { supplierProductRef: { startsWith: "E2E-" } } });
     const startsAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);

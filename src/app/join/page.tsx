@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { JoinFlow } from "@/components/crews/JoinFlow";
+import { JoinProgress } from "@/components/crews/JoinProgress";
+
+export const metadata: Metadata = {
+  title: "Take the 2-minute quiz",
+  description:
+    "Seven quick questions, then pick a Saturday. Freezme matches you with five people you'll get along with in Mumbai. Free to join.",
+  alternates: { canonical: "/join" },
+};
+
+/** Shown until the quiz has loaded in the browser (it restores answers saved in this tab). */
+function JoinLoading() {
+  return (
+    <div className="mx-auto w-full max-w-2xl px-5 sm:px-6" aria-busy="true">
+      <JoinProgress filled={1} kicker="Loading the quiz" section="The quiz" />
+      <h1 className="pt-7 font-serif-display text-[2.35rem] leading-[1.04] text-ink sm:pt-10 sm:text-5xl">
+        Take the 2-minute quiz
+      </h1>
+      <p className="mt-3 text-[15px] leading-relaxed text-ink-muted">
+        Seven quick questions, then pick a Saturday. Free to join.
+      </p>
+      <div className="mt-8 space-y-3">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-[3.75rem] border border-border-archival bg-surface/70 motion-safe:animate-pulse" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default async function JoinPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ slot?: string | string[] }>;
+}) {
+  const { slot } = await searchParams;
+  const initialSlotId = typeof slot === "string" && slot.length > 0 && slot.length <= 40 ? slot : null;
+
+  return (
+    <Suspense fallback={<JoinLoading />}>
+      <JoinFlow initialSlotId={initialSlotId} />
+    </Suspense>
+  );
+}

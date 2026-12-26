@@ -1,4 +1,5 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { CREW_QUESTIONS } from "../src/lib/crews/quiz";
 
 const RUN = process.env.E2E_RUN_ID ?? Date.now().toString(36);
 const CONSUMER_EMAIL = `e2e-consumer-${RUN}@example.test`;
@@ -83,12 +84,45 @@ function localDateTimeInDays(days: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** Sign in through the email-code API (cookies land in the request context's jar). */
+async function apiSignIn(req: APIRequestContext, email: string, name?: string) {
+  expect((await req.post("/api/auth/otp/request", { data: { email } })).ok()).toBe(true);
+  expect((await req.post("/api/auth/otp/verify", { data: { email, code: TEST_CODE, name } })).ok()).toBe(true);
+}
+
+/** "YYYY-MM-DDTHH:MM:00+05:30", `days` from now in Mumbai. */
+function mumbaiTimeInDays(days: number, hhmm: string): string {
+  const d = new Date(Date.now() + days * 864e5 + 5.5 * 3600e3);
+  return `${d.toISOString().slice(0, 10)}T${hhmm}:00+05:30`;
+}
+
+function crewPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    answers: Object.fromEntries(CREW_QUESTIONS.map((q) => [q.id, q.kind === "single" ? q.options[0].id : [q.options[0].id]])),
+    areas: ["bandra-khar"],
+    formats: ["coffee", "rooftop"],
+    slotId: null,
+    firstName: "Asha",
+    birthYear: new Date().getFullYear() - 30,
+    gender: "woman",
+    phone: "98765 43210",
+    friendEmail: "",
+    acceptRules: true,
+    marketingOptIn: false,
+    ...overrides,
+  };
+}
+
 test.describe("Cross-device rendering", () => {
   test("every public page renders cleanly with no overflow, broken images or console errors", async ({ page }) => {
     const guards = attachRuntimeGuards(page);
 
     for (const route of [
       "/",
+      "/join",
+      "/my-crew",
+      "/explore",
+      "/admin/crews",
       "/experiences/habitat-comedy-underground",
       "/mumbai",
       "/mumbai/date-night",
@@ -131,7 +165,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
   test("no demo, sandbox, refund or third-party-comparison claims anywhere on the public site", async ({ page, request }) => {
     const banned = /demo|sandbox|\bpersona\b|Aarav|Rhea|instant refund|request refund|refund(ed)? (to|within)|free cancellation|cancel(lation)? (up to|until)|BookMyShow|simulat|illustrative|founder cohort/i;
 
-    for (const route of ["/", "/mumbai", "/mumbai/date-night", "/itineraries", "/plans", "/passport", "/bookings", "/business", "/admin", "/experiences/habitat-comedy-underground"]) {
+    for (const route of ["/", "/join", "/explore", "/my-crew", "/mumbai", "/mumbai/date-night", "/itineraries", "/plans", "/passport", "/bookings", "/business", "/admin", "/experiences/habitat-comedy-underground"]) {
       await page.goto(route, { waitUntil: "networkidle" });
       const text = await page.locator("body").innerText();
       const hit = text.match(banned);
@@ -196,7 +230,9 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await dialog.getByLabel("6-digit code").fill(TEST_CODE);
     await dialog.getByRole("button", { name: /Verify & sign in/i }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole("link", { name: /500 pts/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    const me = (await (await page.request.get("/api/auth/me")).json()) as { user: { passportBalance: number } };
+    expect(me.user.passportBalance).toBe(500);
     guards.assertClean();
   });
 
@@ -252,7 +288,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     }
     expect(await (await request.get("/sitemap.xml")).text()).not.toContain(`/experiences/${hidden}`);
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/explore", { waitUntil: "networkidle" });
     await expect(page.getByText("Neon Bowling Lanes", { exact: false })).toHaveCount(0);
   });
 
@@ -464,7 +500,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     expect((await request.patch(`/api/plans/${slug}`, { data: { status: "LOCKED" } })).status()).toBe(403);
 
     // The open table shows up on the home page with a claimable seat
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/explore", { waitUntil: "networkidle" });
     const card = page.locator("article", { hasText: title });
     await card.getByRole("button", { name: /Claim Solo Seat/i }).click();
     await card.getByPlaceholder("Your first name").fill("Mehek");
@@ -481,7 +517,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
 
   test("the planner builds a plan from a prompt, syncs party and budget, and checks real availability", async ({ page }) => {
     const guards = attachRuntimeGuards(page);
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/explore", { waitUntil: "networkidle" });
 
     await page.getByRole("button", { name: /Plan a birthday celebration for 6 friends in Bandra under ₹8,000/i }).click();
     await expect(page.getByLabel("Party size")).toHaveValue("6");
@@ -507,7 +543,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
 
   test("a typed request sets party and budget, fields changed afterwards win, and no other visitor sees it", async ({ page, browser, baseURL }) => {
     const guards = attachRuntimeGuards(page);
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/explore", { waitUntil: "networkidle" });
     const build = page.getByRole("button", { name: /Build Mumbai Plan/i });
     const planned = async () => {
       const [res] = await Promise.all([
@@ -534,7 +570,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     // Someone else's homepage shows a curated plan, never this visitor's words
     const stranger = await browser.newContext({ baseURL });
     const strangerPage = await stranger.newPage();
-    await strangerPage.goto("/", { waitUntil: "networkidle" });
+    await strangerPage.goto("/explore", { waitUntil: "networkidle" });
     await expect(strangerPage.getByText(marker)).toHaveCount(0);
     const listed = (await (await strangerPage.request.get("/api/concierge")).json()) as { itineraries: Array<{ prompt: string }> };
     expect(listed.itineraries.length).toBeGreaterThan(0);
@@ -551,7 +587,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
         .validationMetrics.gmvInr;
     const gmvBefore = await gmv();
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/explore", { waitUntil: "networkidle" });
     await signIn(page, `e2e-planner-${RUN}@example.test`);
     await page.getByLabel("Describe your ideal Mumbai plan").fill("Stand-up comedy night for 3 in Khar");
     const [res] = await Promise.all([
@@ -604,7 +640,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
 
   test("a concierge plan becomes a group vote: voters must give a name, votes survive a reload, a friend's vote never replaces yours", async ({ page, browser, baseURL }) => {
     const guards = attachRuntimeGuards(page);
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/explore", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: /Turn into Group Plan \(Vote\)/i }).click();
     await expect(page).toHaveURL(/\/plans\/[a-z0-9-]+$/);
     const planUrl = page.url();
@@ -649,7 +685,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await expect(strip.getByText(/You're on the list\. Use code FREEZME200/)).toBeVisible();
     await expect(strip.getByText(/Check your inbox/i)).toHaveCount(0);
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/explore", { waitUntil: "networkidle" });
     await page.getByLabel("Full name for waitlist").fill("Waitlist Tester");
     await page.getByLabel("Email for waitlist").fill(`waitlist-${RUN}@example.test`);
     await page.getByRole("button", { name: /Send My FREEZME200 Code/i }).click();
@@ -660,7 +696,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
 
   test("discovery: a category narrows the results, and a search with no matches offers a way back", async ({ page }) => {
     const guards = attachRuntimeGuards(page);
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/explore", { waitUntil: "networkidle" });
     const cards = page.locator("article").filter({ has: page.getByRole("button", { name: /See slots|Get notified|Details/i }) });
     const discovered = () => page.waitForResponse((r) => r.url().includes("/api/discover") && r.status() === 200);
 
@@ -690,7 +726,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     ]);
     expect(res.status()).toBe(200);
     const built = ((await res.json()) as { itinerary: { prompt: string; partySize: number; budgetInr: number } }).itinerary;
-    await expect(page).toHaveURL(/\/\?prompt=/);
+    await expect(page).toHaveURL(/\/explore\?prompt=/);
     expect(built.prompt).toBe(new URL(page.url()).searchParams.get("prompt")?.trim());
     await expect(page.getByText(`Prompt: “${built.prompt}”`)).toBeVisible();
     await expect(page.getByLabel("Party size")).toHaveValue(String(built.partySize));
@@ -720,7 +756,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await expect(page.getByText("Access your Freezme Passport")).toHaveCount(0);
     await expect(page.getByText(/Points History \(\d+\)/)).toBeVisible();
 
-    await page.locator('button[aria-label="Sign out"]:visible').click();
+    await page.getByRole("button", { name: "Sign out" }).locator("visible=true").first().click();
     await expect(page.getByText("Access your Freezme Passport")).toBeVisible();
     const after = (await (await page.request.get("/api/bookings")).json()) as { authenticated: boolean };
     expect(after.authenticated).toBe(false);
@@ -797,7 +833,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
 
   test("home: the plan's Book whole plan checks live slots per stop, and the experience list starts short with a Show all", async ({ page }) => {
     const guards = attachRuntimeGuards(page);
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/explore", { waitUntil: "networkidle" });
 
     await page.getByRole("button", { name: "Book whole plan" }).click();
     const dialog = page.getByRole("dialog", { name: "Book whole plan" });
@@ -857,13 +893,15 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await page.goto("/experiences/nonexistent-show");
     await expect(page.getByRole("heading", { level: 1, name: /didn.t make it to Mumbai/ })).toBeVisible();
     await page.getByRole("main").getByRole("link", { name: "Plan my evening" }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/explore$/);
   });
 
   test("every internal link on the main pages resolves", async ({ page, request }) => {
     const paths = new Set<string>();
     for (const route of [
       "/",
+      "/join",
+      "/explore",
       "/mumbai",
       "/mumbai/date-night",
       "/itineraries",
@@ -904,7 +942,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     expect(robotsTxt).toContain("Disallow: /*?prompt=");
 
     const sitemapXml = await sitemapRes.text();
-    for (const path of ["/mumbai", "/itineraries", "/itineraries/saturday-bandra-date-night-under-5000", "/experiences/habitat-comedy-underground", "/mumbai/date-night", "/mumbai/bandra-date-night", "/mumbai/under-1000", "/terms", "/privacy", "/refund-policy"]) {
+    for (const path of ["/join", "/explore", "/mumbai", "/itineraries", "/itineraries/saturday-bandra-date-night-under-5000", "/experiences/habitat-comedy-underground", "/mumbai/date-night", "/mumbai/bandra-date-night", "/mumbai/under-1000", "/terms", "/privacy", "/refund-policy"]) {
       expect(sitemapXml).toContain(path);
     }
     expect(sitemapXml).not.toContain("/compare-fees");
@@ -938,6 +976,196 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await page.goto("/mumbai/date-night", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: /Best Date Night Experiences/i })).toBeVisible();
     guards.assertClean();
+  });
+
+  test("home: one promise, one button, free, and old planner links still reach the planner", async ({ page, request }) => {
+    const guards = attachRuntimeGuards(page);
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Meet five new people this Saturday\./);
+    const quiz = page.getByRole("main").getByRole("link", { name: /Take the 2-minute quiz/ }).first();
+    await expect(quiz).toHaveAttribute("href", "/join");
+    await expect(page.getByRole("main").getByText(/^Free\.?$/).first()).toBeVisible();
+    await expect(page.locator("#how-it-works")).toBeVisible();
+    await expect(page.locator("#safety")).toBeVisible();
+    await expect(page.locator("#faq details").first()).toBeVisible();
+    // Joining never costs money: no rupee price on the crews page
+    expect(await page.getByRole("main").innerText()).not.toMatch(/₹\s?\d/);
+
+    const old = await request.get("/?prompt=comedy%20in%20Khar", { maxRedirects: 0 });
+    expect([307, 308]).toContain(old.status());
+    expect(old.headers()["location"]).toContain("/explore?prompt=comedy");
+    guards.assertClean();
+  });
+
+  test("joining a crew: quiz, a Saturday, about you, email code, done; My crew can give the seat back", async ({ page, browser, baseURL }) => {
+    const admin = (await browser.newContext({ baseURL })).request;
+    await apiSignIn(admin, ADMIN_EMAIL);
+    const created = await admin.post("/api/admin/crews", {
+      data: { action: "CREATE_SLOT", startsAt: mumbaiTimeInDays(11, "11:00"), area: "bandra-khar", format: "coffee", seats: 24, note: `e2e-ui ${RUN}` },
+    });
+    const slotId = ((await created.json()) as { slotId: string }).slotId;
+
+    const guards = attachRuntimeGuards(page);
+    await page.goto(`/join?slot=${slotId}`, { waitUntil: "networkidle" });
+    const heading = page.getByRole("heading", { level: 1 });
+    const choose = (label: string) => page.getByRole("button", { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).click();
+    const next = () => page.getByRole("button", { name: /^Next/ }).click();
+
+    for (const q of CREW_QUESTIONS) {
+      await expect(heading).toHaveText(q.prompt);
+      await choose(q.options[0].label);
+      if (q.kind === "multi") await next();
+    }
+    await expect(heading).toHaveText(/area/i);
+    await choose("Bandra–Khar");
+    await next();
+    await expect(heading).toHaveText(/plan|sound/i);
+    await choose("Coffee and conversation");
+    await next();
+
+    // The Saturday from the link is already picked
+    await expect(heading).toHaveText(/Saturday/i);
+    await expect(page.getByRole("button", { name: /^Any Saturday/ })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator('button[aria-pressed="true"]')).toHaveCount(1);
+    await next();
+
+    await page.getByLabel("First name").fill("Meera");
+    await page.getByLabel("Year you were born").fill(String(new Date().getFullYear() - 29));
+    await page.getByText("Woman", { exact: true }).click();
+    await page.getByLabel("WhatsApp number").fill("98765 43210");
+    await next();
+    await expect(page.getByText(/Please confirm you.re 18\+/)).toBeVisible();
+    await page.getByLabel(/I.m 18 or older/).check();
+    await next();
+
+    const email = `e2e-joiner-${RUN}@example.test`;
+    await page.getByLabel("Your email").fill(email);
+    await page.getByRole("button", { name: /^Email me a code/ }).click();
+    await page.getByLabel("6-digit code").fill(TEST_CODE);
+    const [joinRes] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/api/crews/join")),
+      page.getByRole("button", { name: /^Confirm and join/ }).click(),
+    ]);
+    expect(joinRes.status()).toBe(200);
+    await expect(heading).toHaveText(/You.re in, Meera/);
+    // No email provider in tests, so the page must not claim one was sent
+    await expect(page.getByText(/We.ve emailed/)).toHaveCount(0);
+
+    await page.getByRole("link", { name: /See your crew page/ }).click();
+    await expect(page).toHaveURL(/\/my-crew$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Hello, Meera/);
+    await page.getByRole("button", { name: /I can.t make it/ }).click();
+    await page.getByRole("button", { name: "Yes, free my seat" }).click();
+    await expect(page.getByText("Cancelled").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "My crew" }).first()).toBeVisible();
+
+    expect((await admin.post("/api/admin/crews", { data: { action: "SET_SLOT_OPEN", slotId, isOpen: false } })).status()).toBe(200);
+    guards.assertClean();
+  });
+
+  test("crews API: free, signed-in only, validated, age rules and capacity enforced, roster for admins only", async ({ browser, baseURL }) => {
+    const ctx = async () => (await browser.newContext({ baseURL })).request;
+
+    const anon = await ctx();
+    expect((await anon.post("/api/crews/join", { data: crewPayload() })).status()).toBe(401);
+    expect((await anon.get("/api/crews/me")).status()).toBe(401);
+    expect((await anon.get("/api/admin/crews")).status()).toBe(401);
+    expect((await anon.post(`/api/crews/seats/anything/cancel`)).status()).toBe(401);
+
+    const admin = await ctx();
+    await apiSignIn(admin, ADMIN_EMAIL);
+    const createSlot = async (format: string, seats: number, hhmm: string) => {
+      const res = await admin.post("/api/admin/crews", {
+        data: { action: "CREATE_SLOT", startsAt: mumbaiTimeInDays(10, hhmm), area: "bandra-khar", format, seats, note: `e2e ${RUN}` },
+      });
+      expect(res.status()).toBe(200);
+      return ((await res.json()) as { slotId: string }).slotId;
+    };
+    const rooftop = await createSlot("rooftop", 4, "18:00");
+    const coffee = await createSlot("coffee", 4, "11:00");
+
+    // Anyone can see open Saturdays, but never who is coming
+    const slotsRes = await anon.get("/api/crews/slots");
+    const slotsText = await slotsRes.text();
+    const slots = (JSON.parse(slotsText) as { slots: Array<{ id: string; minAge: number; seatsLeft: number }> }).slots;
+    expect(slots.find((x) => x.id === rooftop)).toMatchObject({ minAge: 25, seatsLeft: 4 });
+    expect(slotsText).not.toMatch(/@|\+91/);
+
+    const people: APIRequestContext[] = [];
+    for (let i = 0; i < 5; i++) {
+      const r = await ctx();
+      await apiSignIn(r, `e2e-crew-${i}-${RUN}@example.test`, `Crew${i}`);
+      people.push(r);
+    }
+    const [young, ...rest] = people;
+
+    // Not a member yet
+    expect((await (await young.get("/api/crews/me")).json()) as unknown).toEqual({ profile: null, seats: [] });
+    expect((await admin.get("/api/crews/me")).status()).toBe(200);
+    expect((await young.get("/api/admin/crews")).status()).toBe(403);
+
+    // Validation: under 18, bad phone, unknown answers, rules not accepted
+    for (const bad of [
+      { birthYear: new Date().getFullYear() - 17 },
+      { phone: "12345" },
+      { answers: { ...crewPayload().answers, saturday: "skydiving" } },
+      { acceptRules: false },
+      { areas: ["goa"] },
+    ]) {
+      const res = await young.post("/api/crews/join", { data: crewPayload(bad) });
+      expect(res.status(), JSON.stringify(bad)).toBe(400);
+      expect(((await res.json()) as { code: string }).code).toBe("INVALID");
+    }
+
+    // A 22-year-old can't take a 25+ seat, but can join the coffee crew; asking twice keeps one seat
+    const youngPayload = crewPayload({ firstName: "Kabir", gender: "man", birthYear: new Date().getFullYear() - 22 });
+    const refused = await young.post("/api/crews/join", { data: { ...youngPayload, slotId: rooftop } });
+    expect(refused.status()).toBe(409);
+    expect(((await refused.json()) as { code: string }).code).toBe("AGE_RULE");
+    const joined = await young.post("/api/crews/join", { data: { ...youngPayload, slotId: coffee } });
+    expect(joined.status()).toBe(200);
+    const joinedBody = (await joined.json()) as { seat: { id: string; status: string; slot: { seatsLeft: number } }; emailSent: boolean };
+    expect(joinedBody.seat).toMatchObject({ status: "REQUESTED", slot: { seatsLeft: 3 } });
+    const again = (await (await young.post("/api/crews/join", { data: { ...youngPayload, slotId: coffee } })).json()) as { seat: { id: string } };
+    expect(again.seat.id).toBe(joinedBody.seat.id);
+
+    const me = (await (await young.get("/api/crews/me")).json()) as { profile: { firstName: string; phoneLast4: string }; seats: Array<{ id: string }> };
+    expect(me.profile).toMatchObject({ firstName: "Kabir", phoneLast4: "3210" });
+    expect(JSON.stringify(me)).not.toContain("+919876543210");
+    expect(me.seats.map((x) => x.id)).toEqual([joinedBody.seat.id]);
+
+    // Joining without a Saturday puts you on the list, no seat
+    const listOnly = (await (await rest[0].post("/api/crews/join", { data: crewPayload() })).json()) as { seat: unknown };
+    expect(listOnly.seat).toBeNull();
+
+    // Capacity: 4 seats. Kabir + 3 more fill it, the 5th is told it's full; a seat given back frees it
+    for (const r of rest.slice(0, 3)) {
+      expect((await r.post("/api/crews/join", { data: { ...crewPayload(), slotId: coffee } })).status()).toBe(200);
+    }
+    const full = await rest[3].post("/api/crews/join", { data: { ...crewPayload(), slotId: coffee } });
+    expect(full.status()).toBe(409);
+    expect(((await full.json()) as { code: string }).code).toBe("SLOT_FULL");
+
+    expect((await rest[3].post(`/api/crews/seats/${joinedBody.seat.id}/cancel`)).status()).toBe(404);
+    const cancelled = (await (await young.post(`/api/crews/seats/${joinedBody.seat.id}/cancel`)).json()) as { seats: Array<{ status: string }> };
+    expect(cancelled.seats[0].status).toBe("CANCELLED");
+    expect((await rest[3].post("/api/crews/join", { data: { ...crewPayload(), slotId: coffee } })).status()).toBe(200);
+
+    // The roster: admins see who is coming, with contact details, to match tables by hand
+    const roster = (await (await admin.get("/api/admin/crews")).json()) as {
+      slots: Array<{ id: string; people: Array<{ status: string; phone: string | null }> }>;
+      people: Array<{ email: string }>;
+    };
+    const coffeeRoster = roster.slots.find((x) => x.id === coffee)!;
+    expect(coffeeRoster.people.filter((p) => p.status === "REQUESTED")).toHaveLength(4);
+    expect(coffeeRoster.people.filter((p) => p.status === "CANCELLED")).toHaveLength(1);
+    expect(coffeeRoster.people[0].phone).toBe("+919876543210");
+    expect(roster.people.some((p) => p.email === `e2e-crew-0-${RUN}@example.test`)).toBe(true);
+
+    // Close the test slots so they don't show on the home page in later tests
+    for (const slotId of [rooftop, coffee]) {
+      expect((await admin.post("/api/admin/crews", { data: { action: "SET_SLOT_OPEN", slotId, isOpen: false } })).status()).toBe(200);
+    }
   });
 });
 

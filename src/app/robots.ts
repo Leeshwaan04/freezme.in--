@@ -8,6 +8,8 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: "*",
         allow: [
           "/",
+          "/join",
+          "/explore",
           "/experiences/",
           "/mumbai",
           "/mumbai/",
@@ -16,9 +18,9 @@ export default function robots(): MetadataRoute.Robots {
           "/plans",
           "/plans/",
         ],
-        // "/?prompt=" links build a fresh plan on load: not content to index, and not worth
-        // spending model calls on crawlers.
-        disallow: ["/api/", "/admin", "/business", "/bookings", "/passport", "/*?prompt="],
+        // "?prompt=" links build a fresh plan on load: not content to index, and each one
+        // costs database work.
+        disallow: ["/api/", "/admin", "/business", "/bookings", "/passport", "/my-crew", "/*?prompt="],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,
