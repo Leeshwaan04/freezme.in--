@@ -8,6 +8,7 @@ import {
   SupplyStage,
 } from "@prisma/client";
 import { prisma } from "../src/lib/db";
+import { REAL_EDGE_REASONS, REAL_ITINERARY_CONTENT, REAL_VENUE_CONTENT } from "./real-venues";
 
 function assertSafeToSeed() {
   // This seed WIPES every table. It exists for local development and automated tests only.
@@ -523,6 +524,8 @@ async function main() {
     const exp = await prisma.experienceCatalog.create({
       data: {
         ...seed,
+        // Real venues get their checked wording; see prisma/real-venues.ts
+        ...(REAL_VENUE_CONTENT[seed.freezmeId] ?? {}),
         city: "Mumbai",
         galleryUrls: [seed.imageUrl],
       },
@@ -538,14 +541,14 @@ async function main() {
         toExperienceId: createdExperiences["FRZ-MUM-102"].id,
         relationType: GraphRelationType.PAIRS_BEFORE,
         weight: 0.96,
-        reason: "10-minute walk from Pali Hill coffee to Khar comedy room",
+        reason: REAL_EDGE_REASONS["FRZ-MUM-101>FRZ-MUM-102"],
       },
       {
         fromExperienceId: createdExperiences["FRZ-MUM-102"].id,
         toExperienceId: createdExperiences["FRZ-MUM-103"].id,
         relationType: GraphRelationType.PAIRS_AFTER,
         weight: 0.94,
-        reason: "Seal the comedy night with sea-view rooftop dinner",
+        reason: REAL_EDGE_REASONS["FRZ-MUM-102>FRZ-MUM-103"],
       },
       {
         fromExperienceId: createdExperiences["FRZ-MUM-105"].id,
@@ -762,7 +765,7 @@ async function main() {
   await prisma.itinerary.create({
     data: {
       slug: "saturday-bandra-date-night-under-5000",
-      title: "Your Saturday Date Plan in Mumbai",
+      title: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].title,
       prompt: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
       city: "Mumbai",
       mood: "date-night",
@@ -771,33 +774,32 @@ async function main() {
       estimatedTotalInr: 4400,
       llmProvider: "experience-graph-curated",
       isLiveVerified: false,
-      summary:
-        "Starts slow over Bandra single-estate coffee, peaks with prime underground comedy in Khar, and lands on a candlelit Worli rooftop overlooking the Arabian Sea — ₹600 under budget.",
+      summary: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].summary,
       stops: {
         create: [
           {
             stepOrder: 1,
             timeLabel: "5:00 PM",
-            roleLabel: "Coffee & dessert",
+            roleLabel: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].stops[1].roleLabel,
             experienceId: createdExperiences["FRZ-MUM-101"].id,
             estimatedCostInr: 700,
-            rationale: "Intimate Pali Hill courtyard pour-over flight & warm cacao tart for two.",
+            rationale: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].stops[1].rationale,
           },
           {
             stepOrder: 2,
             timeLabel: "7:00 PM",
-            roleLabel: "Comedy show",
+            roleLabel: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].stops[2].roleLabel,
             experienceId: createdExperiences["FRZ-MUM-102"].id,
             estimatedCostInr: 1200,
-            rationale: "10 minutes away in Khar — high-energy 90-minute live stand-up showcase.",
+            rationale: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].stops[2].rationale,
           },
           {
             stepOrder: 3,
             timeLabel: "9:00 PM",
-            roleLabel: "Rooftop dinner",
+            roleLabel: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].stops[3].roleLabel,
             experienceId: createdExperiences["FRZ-MUM-103"].id,
             estimatedCostInr: 2500,
-            rationale: "Sea-facing 34th-floor candlelight supper to close the evening.",
+            rationale: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].stops[3].rationale,
           },
         ],
       },
@@ -807,7 +809,7 @@ async function main() {
   await prisma.itinerary.create({
     data: {
       slug: "friends-karting-comedy-lower-parel-weekend",
-      title: "Saturday Crew Action: Lower Parel Karting & Underground Comedy",
+      title: REAL_ITINERARY_CONTENT["friends-karting-comedy-lower-parel-weekend"].title,
       prompt: "Fun Saturday evening for 4 friends in Lower Parel & Bandra under ₹7,000",
       city: "Mumbai",
       mood: "fun-with-friends",
@@ -816,25 +818,24 @@ async function main() {
       estimatedTotalInr: 6400,
       llmProvider: "experience-graph-curated",
       isLiveVerified: false,
-      summary:
-        "Start with high-speed 12-lap electric karting telemetry heats at Lower Parel, then wrap the night laughing at Khar's 90-minute underground stand-up showcase.",
+      summary: REAL_ITINERARY_CONTENT["friends-karting-comedy-lower-parel-weekend"].summary,
       stops: {
         create: [
           {
             stepOrder: 1,
             timeLabel: "6:00 PM",
-            roleLabel: "Electric racing heat",
+            roleLabel: REAL_ITINERARY_CONTENT["friends-karting-comedy-lower-parel-weekend"].stops[1].roleLabel,
             experienceId: createdExperiences["FRZ-MUM-105"].id,
             estimatedCostInr: 4000,
-            rationale: "12-lap lap-telemetry heats at Lower Parel mill compound for 4 friends.",
+            rationale: REAL_ITINERARY_CONTENT["friends-karting-comedy-lower-parel-weekend"].stops[1].rationale,
           },
           {
             stepOrder: 2,
             timeLabel: "8:30 PM",
-            roleLabel: "Stand-up showcase",
+            roleLabel: REAL_ITINERARY_CONTENT["friends-karting-comedy-lower-parel-weekend"].stops[2].roleLabel,
             experienceId: createdExperiences["FRZ-MUM-102"].id,
             estimatedCostInr: 2400,
-            rationale: "Compare zero-fee Direct tickets vs aggregator fees for the 8:30 PM show.",
+            rationale: REAL_ITINERARY_CONTENT["friends-karting-comedy-lower-parel-weekend"].stops[2].rationale,
           },
         ],
       },

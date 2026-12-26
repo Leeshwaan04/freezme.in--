@@ -12,6 +12,7 @@ const ALLOWED_EVENTS = [
   "OPEN_TABLE_JOINED",
   "PASSPORT_PRO_UPGRADED",
   "SEO_GUIDE_CONCIERGE_CLICK",
+  "OUTBOUND_BOOKING_CLICK",
 ] as const;
 
 const analyticsSchema = z.object({

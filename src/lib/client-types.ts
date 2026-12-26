@@ -1,3 +1,4 @@
+import type { ExternalListing } from "@/lib/partners/external-listings";
 export interface PreferenceProfile {
   id: string;
   userId: string;
@@ -61,6 +62,7 @@ export interface DiscoveredExperience {
   personalizationScore: number;
   personalizationReason: string | null;
   catalogUpdatedAt: string;
+  externalListings: ExternalListing[];
 }
 
 export interface ComparedOffer {
@@ -104,6 +106,8 @@ export interface ExperienceSummary {
   refundableUntilHours: number;
   rating: number;
   reviewCount: number;
+  /** Real listings on other booking sites (see lib/partners/external-listings) */
+  externalListings?: ExternalListing[];
 }
 
 export interface ExperienceGraphEdgeData {

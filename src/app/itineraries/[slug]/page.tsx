@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { ShareActions } from "@/components/ShareActions";
 import { BookPlanButton } from "@/components/BookPlanButton";
 import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
+import { keepListedPlans, listedExperienceIds } from "@/lib/partners/listed";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +26,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const siteUrl = getSiteUrl();
-  const plan = await prisma.itinerary.findFirst({
-    where: { OR: [{ slug }, { id: slug }] },
-    include: { stops: { include: { experience: true }, orderBy: { stepOrder: "asc" } } },
-  });
+  const [raw, listedIds] = await Promise.all([
+    prisma.itinerary.findFirst({
+      where: { OR: [{ slug }, { id: slug }] },
+      include: { stops: { include: { experience: true }, orderBy: { stepOrder: "asc" } } },
+    }),
+    listedExperienceIds(),
+  ]);
+  const [plan] = keepListedPlans(raw ? [raw] : [], listedIds);
 
   if (!plan) {
     return { title: "Mumbai Itinerary Not Found", robots: { index: false, follow: false } };
@@ -64,15 +69,20 @@ export default async function ItineraryCanonicalPage({
   const { slug } = await params;
   const siteUrl = getSiteUrl();
 
-  const plan = await prisma.itinerary.findFirst({
-    where: { OR: [{ slug }, { id: slug }] },
-    include: {
-      stops: {
-        include: { experience: true },
-        orderBy: { stepOrder: "asc" },
+  const [raw, listedIds] = await Promise.all([
+    prisma.itinerary.findFirst({
+      where: { OR: [{ slug }, { id: slug }] },
+      include: {
+        stops: {
+          include: { experience: true },
+          orderBy: { stepOrder: "asc" },
+        },
       },
-    },
-  });
+    }),
+    listedExperienceIds(),
+  ]);
+  // Plans only show stops a visitor can book; under two of those and the plan is not shown
+  const [plan] = keepListedPlans(raw ? [raw] : [], listedIds);
 
   if (!plan) {
     notFound();
@@ -118,7 +128,7 @@ export default async function ItineraryCanonicalPage({
         name: "Can I book the whole plan, or just one stop?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Either. Book this plan holds seats at every stop whose venue takes online bookings and takes one payment; each stop also links to its own page where you can book just that one.",
+          text: "Either. Stops that book on Freezme can be held together and paid in one go; stops listed on another booking site link to that listing, where you book and pay. Each stop also has its own page.",
         },
       },
     ],
@@ -176,6 +186,7 @@ export default async function ItineraryCanonicalPage({
               timeLabel: stop.timeLabel,
               experience: {
                 id: stop.experience.id,
+                freezmeId: stop.experience.freezmeId,
                 slug: stop.experience.slug,
                 title: stop.experience.title,
                 neighborhood: stop.experience.neighborhood,
@@ -250,7 +261,7 @@ export default async function ItineraryCanonicalPage({
                     href={`/experiences/${stop.experience.slug}`}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#141312] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D94E28] transition"
                   >
-                    See slots &amp; book this stop
+                    See how to book
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>

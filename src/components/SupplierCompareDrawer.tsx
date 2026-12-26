@@ -20,6 +20,12 @@ import {
   type ExperienceDetailResponse,
   type ExperienceSummary,
 } from "@/lib/client-types";
+import {
+  ExternalBookingLink,
+  ExternalBookingNote,
+  siteNames,
+} from "@/components/ExternalBookingLinks";
+import { externalListingsFor } from "@/lib/partners/external-listings";
 
 interface SupplierCompareDrawerProps {
   experienceId: string | null;
@@ -265,7 +271,27 @@ export function SupplierCompareDrawer({
                   </p>
                 )}
 
-                {offers.length === 0 ? (
+                {offers.length === 0 && externalListingsFor(detail.experience.freezmeId).length > 0 ? (
+                  <div className="space-y-3 border border-[#E5DDD0] bg-white p-5 text-sm text-[#5A544C]">
+                    <p className="font-semibold text-[#141312]">
+                      Booked on {siteNames(externalListingsFor(detail.experience.freezmeId))}
+                    </p>
+                    <p className="text-xs">
+                      <ExternalBookingNote listings={externalListingsFor(detail.experience.freezmeId)} />
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {externalListingsFor(detail.experience.freezmeId).map((listing) => (
+                        <ExternalBookingLink
+                          key={listing.url}
+                          listing={listing}
+                          freezmeId={detail.experience.freezmeId}
+                          placement="drawer"
+                          variant="small"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : offers.length === 0 ? (
                   <div className="space-y-2 border border-[#E5DDD0] bg-white p-6 text-center text-sm text-[#5A544C]">
                     <p className="font-semibold text-[#141312]">Not open for online booking yet</p>
                     <p>

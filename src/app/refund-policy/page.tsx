@@ -22,6 +22,15 @@ export default function RefundPolicyPage() {
       }
     >
       <section>
+        <h2>Bookings made on other sites</h2>
+        <p>
+          This policy covers bookings you pay for on Freezme. If you followed a &ldquo;Book on &hellip;&rdquo; link and
+          booked on another site (such as BookMyShow, District, SortMyScene, MakeMyTrip or the venue&apos;s website),
+          that site&apos;s cancellation and refund terms apply and refunds are handled by them.
+        </p>
+      </section>
+
+      <section>
         <h2>Before you pay</h2>
         <ul>
           <li>Your seats are held for 10 minutes while you pay. Close checkout or let the hold run out and nothing is charged.</li>

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ArrowRight, Clock, Compass, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
+import { keepListedPlans, listedExperienceIds } from "@/lib/partners/listed";
 
 export const dynamic = "force-dynamic";
 
@@ -21,17 +22,21 @@ export const metadata: Metadata = {
 };
 
 export default async function MumbaiItinerariesDirectoryPage() {
-  const itineraries = await prisma.itinerary.findMany({
-    where: { slug: { not: null } },
-    include: {
-      stops: {
-        include: { experience: true },
-        orderBy: { stepOrder: "asc" },
+  const [curated, listedIds] = await Promise.all([
+    prisma.itinerary.findMany({
+      where: { slug: { not: null } },
+      include: {
+        stops: {
+          include: { experience: true },
+          orderBy: { stepOrder: "asc" },
+        },
       },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 24,
-  });
+      orderBy: { createdAt: "desc" },
+      take: 24,
+    }),
+    listedExperienceIds(),
+  ]);
+  const itineraries = keepListedPlans(curated, listedIds);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-10">

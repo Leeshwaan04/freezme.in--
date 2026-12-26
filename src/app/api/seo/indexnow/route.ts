@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { MUMBAI_GUIDES } from "@/lib/seo/mumbai-guides";
 import { submitUrlsToIndexNow } from "@/lib/seo/indexnow";
+import { listedExperienceWhere } from "@/lib/partners/listed";
 
 export async function POST() {
   try {
@@ -12,7 +13,7 @@ export async function POST() {
     }
 
     const [experiences, openTables] = await Promise.all([
-      prisma.experienceCatalog.findMany({ select: { slug: true } }),
+      prisma.experienceCatalog.findMany({ where: listedExperienceWhere(), select: { slug: true } }),
       prisma.groupPlan.findMany({ where: { isOpenMeetup: true }, select: { slug: true }, take: 20 }),
     ]);
 

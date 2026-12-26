@@ -6,11 +6,20 @@ import { CalendarCheck, CheckCircle2, Loader2, ShieldCheck, Ticket, Timer, X } f
 import { useAuth } from "@/components/AuthProvider";
 import { payForBookings } from "@/lib/client-payments";
 import type { BookingRecord, ComparedOffer } from "@/lib/client-types";
+import { ExternalBookingLink, siteNames } from "@/components/ExternalBookingLinks";
+import { externalListingsFor } from "@/lib/partners/external-listings";
 
 export interface PlanStopInput {
   id: string;
   timeLabel: string;
-  experience: { id: string; slug: string; title: string; neighborhood: string };
+  experience: {
+    id: string;
+    slug: string;
+    title: string;
+    neighborhood: string;
+    /** Used to find the stop's real listing on another booking site */
+    freezmeId?: string;
+  };
 }
 
 interface BookPlanButtonProps {
@@ -194,6 +203,9 @@ function PlanCheckoutDialog({
     [stopOffers, included, chosenSlot]
   );
   const notBookable = stopOffers.filter(({ offers }) => offers.length === 0);
+  const linkedElsewhere = notBookable.flatMap(({ stop }) =>
+    stop.experience.freezmeId ? externalListingsFor(stop.experience.freezmeId) : []
+  );
   const maxQuantity = selected.length > 0 ? Math.max(1, Math.min(12, ...selected.map((s) => s.offer.availableUnits))) : 12;
   const subtotals = selected.map((s) => s.offer.finalPriceInr * quantity);
   const largestSubtotal = subtotals.length ? Math.max(...subtotals) : 0;
@@ -379,6 +391,8 @@ function PlanCheckoutDialog({
               <ol className="space-y-3">
                 {stopOffers.map(({ stop, offers }) => {
                   const bookable = offers.length > 0;
+                  const listings =
+                    !bookable && stop.experience.freezmeId ? externalListingsFor(stop.experience.freezmeId) : [];
                   const on = Boolean(included[stop.id]);
                   const offer = offers.find((o) => o.slotId === chosenSlot[stop.id]);
                   return (
@@ -399,6 +413,10 @@ function PlanCheckoutDialog({
                             />
                             Include
                           </label>
+                        ) : listings.length > 0 ? (
+                          <span className="shrink-0 border border-[#E5DDD0] bg-[#FAF7F2] px-2 py-0.5 text-[11px] text-[#5A544C]">
+                            Booked on {siteNames(listings)}
+                          </span>
                         ) : (
                           <span className="shrink-0 border border-[#E5DDD0] bg-[#FAF7F2] px-2 py-0.5 text-[11px] text-[#5A544C]">
                             Not bookable online yet
@@ -427,7 +445,20 @@ function PlanCheckoutDialog({
                           )}
                         </div>
                       )}
-                      {!bookable && (
+                      {listings.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {listings.map((listing) => (
+                            <ExternalBookingLink
+                              key={listing.url}
+                              listing={listing}
+                              freezmeId={stop.experience.freezmeId ?? ""}
+                              placement="plan"
+                              variant="compact"
+                            />
+                          ))}
+                        </div>
+                      )}
+                      {!bookable && listings.length === 0 && (
                         <Link
                           href={`/experiences/${stop.experience.slug}`}
                           className="mt-2 inline-block text-xs font-semibold text-[#D94E28] hover:underline"
@@ -513,7 +544,9 @@ function PlanCheckoutDialog({
               {selected.length === 0 && (
                 <p className="text-sm text-[#5A544C]">
                   {notBookable.length === stopOffers.length
-                    ? "None of these stops can be booked online yet. Open a stop to get notified when it opens."
+                    ? linkedElsewhere.length > 0
+                      ? `These stops are booked on ${siteNames(linkedElsewhere)}. Each button opens the listing in a new tab, where you book and pay; their prices and refund terms apply.`
+                      : "None of these stops can be booked online yet. Open a stop to get notified when it opens."
                     : "Tick at least one stop to book."}
                 </p>
               )}

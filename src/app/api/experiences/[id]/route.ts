@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getLiveComparedOffers } from "@/lib/partners/registry";
+import { listedExperienceWhere } from "@/lib/partners/listed";
 
 export async function GET(
   _req: Request,
@@ -11,10 +12,12 @@ export async function GET(
     const experience = await prisma.experienceCatalog.findFirst({
       where: {
         OR: [{ id }, { freezmeId: id }, { slug: id }],
+        AND: [listedExperienceWhere()],
       },
       include: {
         primaryPartner: true,
         outgoingEdges: {
+          where: { toExperience: listedExperienceWhere() },
           include: { toExperience: true },
           orderBy: { weight: "desc" },
         },

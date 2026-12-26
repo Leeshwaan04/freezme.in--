@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { discoverExperiences } from "@/lib/search/discovery";
 import { HomeExperienceOS } from "@/components/HomeExperienceOS";
 import type { DiscoveredExperience, GroupPlanData, ItineraryData } from "@/lib/client-types";
+import { keepListedPlans, listedExperienceIds } from "@/lib/partners/listed";
 
 export const dynamic = "force-dynamic";
 
@@ -30,16 +31,20 @@ export default async function HomePage({
       }),
       // Only curated plans (they have a public slug). Plans generated from a visitor's
       // prompt are private to that visitor and must never become everyone's homepage.
-      prisma.itinerary.findFirst({
-        where: { slug: { not: null } },
-        include: {
-          stops: {
-            include: { experience: true, slot: true },
-            orderBy: { stepOrder: "asc" },
+      Promise.all([
+        prisma.itinerary.findMany({
+          where: { slug: { not: null } },
+          include: {
+            stops: {
+              include: { experience: true, slot: true },
+              orderBy: { stepOrder: "asc" },
+            },
           },
-        },
-        orderBy: { createdAt: "asc" },
-      }),
+          orderBy: { createdAt: "asc" },
+          take: 12,
+        }),
+        listedExperienceIds(),
+      ]).then(([curated, listedIds]) => keepListedPlans(curated, listedIds)[0] ?? null),
       prisma.groupPlan.findMany({
         where: { isOpenMeetup: true },
         include: {

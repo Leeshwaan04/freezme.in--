@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { grantPlanHostCookie } from "@/lib/security/plan-host";
 import { submitUrlsToIndexNow } from "@/lib/seo/indexnow";
+import { listedExperienceWhere } from "@/lib/partners/listed";
 
 const createPlanSchema = z.object({
   title: z.string().min(3).max(120),
@@ -92,7 +93,8 @@ export async function POST(req: Request) {
 
     if (itemsToCreate.length === 0) {
       const defaults = await prisma.experienceCatalog.findMany({
-        where: { isFeatured: true },
+        where: { AND: [listedExperienceWhere()] },
+        orderBy: [{ isFeatured: "desc" }, { rating: "desc" }],
         take: 3,
       });
       itemsToCreate = defaults.map((exp, idx) => ({

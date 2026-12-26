@@ -15,6 +15,8 @@ import {
 import { prisma } from "@/lib/db";
 import { getLiveComparedOffers } from "@/lib/partners/registry";
 import { verifiedPartnerWhere } from "@/lib/partners/verified";
+import { listedExperienceWhere } from "@/lib/partners/listed";
+import { externalListingsFor, PLATFORM_NAMES } from "@/lib/partners/external-listings";
 import { ExperienceDetailClient } from "@/components/ExperienceDetailClient";
 import { ShareActions } from "@/components/ShareActions";
 import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
@@ -37,7 +39,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const siteUrl = getSiteUrl();
   const exp = await prisma.experienceCatalog.findFirst({
-    where: { OR: [{ slug }, { freezmeId: slug }, { id: slug }] },
+    where: { AND: [{ OR: [{ slug }, { freezmeId: slug }, { id: slug }] }, listedExperienceWhere()] },
   });
 
   if (!exp) {
@@ -58,11 +60,15 @@ export async function generateMetadata({
     orderBy: { finalPriceInr: "asc" },
     select: { finalPriceInr: true },
   });
-  const startingPrice = lowestSlot?.finalPriceInr ?? exp.indicativePriceInr;
-
   const canonical = `${siteUrl}/experiences/${exp.slug}`;
-  const title = `${exp.title}, ${exp.neighborhood} — From ₹${startingPrice.toLocaleString("en-IN")} (2026)`;
-  const description = `${exp.subtitle} In ${exp.neighborhood}, Mumbai, from ₹${startingPrice.toLocaleString("en-IN")} per person. Book on Freezme.`;
+  // Only quote a price a venue has confirmed on Freezme; link-out prices live on the other site
+  const listings = externalListingsFor(exp.freezmeId);
+  const title = lowestSlot
+    ? `${exp.title}, ${exp.neighborhood} — From ₹${lowestSlot.finalPriceInr.toLocaleString("en-IN")} (2026)`
+    : `${exp.title}, ${exp.neighborhood}, Mumbai`;
+  const description = lowestSlot
+    ? `${exp.subtitle} In ${exp.neighborhood}, Mumbai, from ₹${lowestSlot.finalPriceInr.toLocaleString("en-IN")} per person.`
+    : `${exp.subtitle}. ${listings.length > 0 ? `Book on ${Array.from(new Set(listings.map((l) => PLATFORM_NAMES[l.platform]))).join(" or ")}.` : ""}`.trim();
 
   return {
     title,
@@ -98,10 +104,11 @@ export default async function ExperienceCanonicalPage({
   const siteUrl = getSiteUrl();
 
   const exp = await prisma.experienceCatalog.findFirst({
-    where: { OR: [{ slug }, { freezmeId: slug }, { id: slug }] },
+    where: { AND: [{ OR: [{ slug }, { freezmeId: slug }, { id: slug }] }, listedExperienceWhere()] },
     include: {
       primaryPartner: true,
       outgoingEdges: {
+        where: { toExperience: listedExperienceWhere() },
         include: { toExperience: true },
         orderBy: { weight: "desc" },
       },
@@ -121,6 +128,12 @@ export default async function ExperienceCanonicalPage({
   }
 
   const liveComparison = await getLiveComparedOffers(exp.id);
+  const externalListings = externalListingsFor(exp.freezmeId);
+  // Booked on another site only: their prices and refund terms apply, not Freezme's.
+  const linkOutOnly = liveComparison.offers.length === 0 && externalListings.length > 0;
+  const linkOutSites = Array.from(
+    new Set(externalListings.map((l) => PLATFORM_NAMES[l.platform]))
+  ).join(" or ");
   const canonicalUrl = `${siteUrl}/experiences/${exp.slug}`;
 
   const openTables = Array.from(
@@ -147,7 +160,7 @@ export default async function ExperienceCanonicalPage({
           image: `${siteUrl}${exp.imageUrl}`,
           url: canonicalUrl,
           servesCuisine: exp.subcategory,
-          priceRange: `₹${lowPrice} - ₹${highPrice}`,
+          priceRange: linkOutOnly ? undefined : `₹${lowPrice} - ₹${highPrice}`,
           address: {
             "@type": "PostalAddress",
             streetAddress: exp.address,
@@ -273,9 +286,9 @@ export default async function ExperienceCanonicalPage({
         name: `How much does ${exp.title} in ${exp.neighborhood} cost?`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: `${exp.title} starts from ₹${lowPrice.toLocaleString(
-            "en-IN"
-          )} per person on Freezme.`,
+          text: linkOutOnly
+            ? `Prices are shown on ${linkOutSites}, where you book. Freezme doesn't set or take the price.`
+            : `${exp.title} starts from ₹${lowPrice.toLocaleString("en-IN")} per person on Freezme.`,
         },
       },
       {
@@ -291,7 +304,9 @@ export default async function ExperienceCanonicalPage({
         name: `Can I cancel or get a refund for ${exp.title}?`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: "All Freezme bookings are final sale. Please check the date, time and number of guests before you pay. Your seats are held for 10 minutes while you complete payment.",
+          text: linkOutOnly
+            ? `You book and pay on ${linkOutSites}, so their cancellation and refund terms apply. Freezme does not take your payment for this experience.`
+            : "All Freezme bookings are final sale. Please check the date, time and number of guests before you pay. Your seats are held for 10 minutes while you complete payment.",
         },
       },
     ],
@@ -418,7 +433,11 @@ export default async function ExperienceCanonicalPage({
                   </p>
                   <p className="font-semibold text-[#141312] mt-0.5 inline-flex items-center gap-1">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#1B6B4A] shrink-0" />
-                    <span>All bookings are final sale</span>
+                    <span>
+                      {linkOutOnly
+                        ? `Booked and paid on ${linkOutSites}`
+                        : "All bookings are final sale"}
+                    </span>
                   </p>
                 </div>
               </div>
@@ -449,7 +468,11 @@ export default async function ExperienceCanonicalPage({
                 <ShareActions
                   path={`/experiences/${exp.slug}`}
                   title={exp.title}
-                  whatsappText={`Check out ${exp.title} in ${exp.neighborhood}, Mumbai (from ₹${lowPrice}/pp) on Freezme:`}
+                  whatsappText={
+                    linkOutOnly
+                      ? `Check out ${exp.title} in ${exp.neighborhood}, Mumbai, on Freezme:`
+                      : `Check out ${exp.title} in ${exp.neighborhood}, Mumbai (from ₹${lowPrice}/pp) on Freezme:`
+                  }
                 />
               </div>
             </div>
@@ -462,6 +485,7 @@ export default async function ExperienceCanonicalPage({
         experience={clientExperience}
         initialOffers={liveComparison.offers}
         checkedAt={liveComparison.checkedAt}
+        externalListings={externalListings}
       />
 
       {/* Quick Answers / Venue FAQs */}
@@ -570,9 +594,9 @@ export default async function ExperienceCanonicalPage({
                   </div>
                 </div>
                 <div className="px-4 pb-4 flex items-center justify-between text-xs font-semibold text-[#141312]">
-                  <span>From ₹{edge.toExperience.indicativePriceInr.toLocaleString("en-IN")}</span>
+                  <span>{edge.toExperience.subcategory}</span>
                   <span className="inline-flex items-center gap-1 text-[#D94E28]">
-                    Compare &amp; Book <ArrowRight className="h-3.5 w-3.5" />
+                    See details <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
               </Link>
@@ -584,7 +608,11 @@ export default async function ExperienceCanonicalPage({
       <LeadMagnetStrip
         defaultNeighborhood={exp.neighborhood}
         defaultMood={exp.moodTags[0] || "date-night"}
-        compactTitle={`Want ₹200 Off ${exp.title} or ${exp.neighborhood} Picks?`}
+        compactTitle={
+          linkOutOnly
+            ? `Get more ${exp.neighborhood} picks by email`
+            : `Want ₹200 Off ${exp.title} or ${exp.neighborhood} Picks?`
+        }
       />
     </div>
   );

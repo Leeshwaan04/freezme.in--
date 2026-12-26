@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { recordAnalyticsEvent } from "@/lib/analytics/track";
 import { sendTransactionalEmail } from "@/lib/notifications/email";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
+import { listedExperienceWhere } from "@/lib/partners/listed";
 
 const waitlistSchema = z.object({
   email: z.string().email(),
@@ -57,6 +58,7 @@ export async function POST(req: Request) {
         where: {
           city: "Mumbai",
           OR: [{ neighborhood }, { moodTags: { has: mood } }],
+          AND: [listedExperienceWhere()],
         },
         orderBy: [{ rating: "desc" }],
         take: 3,

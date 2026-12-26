@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/db";
 import { MUMBAI_GUIDES } from "@/lib/seo/mumbai-guides";
+import { keepListedPlans, listedExperienceIds, listedExperienceWhere } from "@/lib/partners/listed";
 
 export const dynamic = "force-dynamic";
 
@@ -49,8 +50,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   try {
-    const [experiences, openTables, itineraries] = await Promise.all([
+    const [experiences, openTables, curatedPlans, listedIds] = await Promise.all([
+      // Only experiences a visitor can book; the rest return 404
       prisma.experienceCatalog.findMany({
+        where: listedExperienceWhere(),
         select: { slug: true, updatedAt: true },
         orderBy: { rating: "desc" },
       }),
@@ -62,11 +65,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
       prisma.itinerary.findMany({
         where: { slug: { not: null } },
-        select: { slug: true, createdAt: true },
+        select: { slug: true, createdAt: true, stops: { select: { experienceId: true } } },
         orderBy: { createdAt: "desc" },
         take: 30,
       }),
+      listedExperienceIds(),
     ]);
+    const itineraries = keepListedPlans(curatedPlans, listedIds);
 
     const expEntries: MetadataRoute.Sitemap = experiences.map((e) => ({
       url: `${siteUrl}/experiences/${e.slug}`,
@@ -83,7 +88,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
 
     const itineraryEntries: MetadataRoute.Sitemap = itineraries
-      .filter((i): i is { slug: string; createdAt: Date } => Boolean(i.slug))
+      .filter((i): i is typeof i & { slug: string } => Boolean(i.slug))
       .map((i) => ({
         url: `${siteUrl}/itineraries/${i.slug}`,
         lastModified: i.createdAt,

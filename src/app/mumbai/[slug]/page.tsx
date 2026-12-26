@@ -16,6 +16,11 @@ import { discoverExperiences } from "@/lib/search/discovery";
 import { getMumbaiGuide, MUMBAI_GUIDES } from "@/lib/seo/mumbai-guides";
 import { ShareActions } from "@/components/ShareActions";
 import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
+import { PLATFORM_NAMES, type ExternalListing } from "@/lib/partners/external-listings";
+
+function siteNamesOf(listings: ExternalListing[]): string {
+  return Array.from(new Set(listings.map((l) => PLATFORM_NAMES[l.platform]))).join(" or ");
+}
 
 export const dynamic = "force-dynamic";
 
@@ -312,6 +317,16 @@ export default async function MumbaiGuidePage({
           </div>
         </div>
 
+        {discovery.items.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-[#D9CEBE] bg-[#FAF6F0] p-6 text-sm text-[#5A544C]">
+            Nothing for this guide can be booked online yet. We only list places you can actually
+            book.{" "}
+            <Link href="/mumbai" className="font-semibold text-[#D94E28] hover:underline">
+              See other Mumbai guides
+            </Link>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {discovery.items.map((exp) => (
             <article
@@ -362,12 +377,20 @@ export default async function MumbaiGuidePage({
 
               <div className="px-5 pb-5 pt-2 border-t border-[#F4EFE6] flex items-center justify-between">
                 <div>
-                  <p className="font-mono-data text-base font-bold text-[#141312]">
-                    ₹{(exp.lowestLivePriceInr ?? exp.indicativePriceInr).toLocaleString("en-IN")}
-                    <span className="text-[11px] font-normal text-[#5A544C]">/pp</span>
-                  </p>
+                  {exp.hasLiveInventory || exp.externalListings.length === 0 ? (
+                    <p className="font-mono-data text-base font-bold text-[#141312]">
+                      ₹{(exp.lowestLivePriceInr ?? exp.indicativePriceInr).toLocaleString("en-IN")}
+                      <span className="text-[11px] font-normal text-[#5A544C]">/pp</span>
+                    </p>
+                  ) : (
+                    <p className="text-sm font-semibold text-[#141312]">{exp.subcategory}</p>
+                  )}
                   <p className="text-[11px] text-[#5A544C]">
-                    {exp.hasLiveInventory ? exp.nextSlotLabel || "Live slots" : "Not bookable yet"}
+                    {exp.hasLiveInventory
+                      ? exp.nextSlotLabel || "Live slots"
+                      : exp.externalListings.length > 0
+                        ? `Booked on ${siteNamesOf(exp.externalListings)}`
+                        : "Not bookable yet"}
                   </p>
                 </div>
 
@@ -375,7 +398,7 @@ export default async function MumbaiGuidePage({
                   href={`/experiences/${exp.slug}`}
                   className="inline-flex items-center gap-1 rounded-xl bg-[#FAF6F0] border border-[#E5DDD0] px-3.5 py-2 text-xs font-semibold text-[#141312] group-hover:bg-[#141312] group-hover:text-white transition"
                 >
-                  See slots &amp; book
+                  {exp.hasLiveInventory ? <>See slots &amp; book</> : "How to book"}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>

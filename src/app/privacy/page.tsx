@@ -30,7 +30,7 @@ export default function PrivacyPage() {
           <li><strong>Plans:</strong> the requests you type into the planner and the plans we build from them, and the names, votes and notes you add to group plans.</li>
           <li><strong>Taste profile:</strong> the preferences you save in Passport, used to order what you see.</li>
           <li><strong>Email list:</strong> your name, email and area if you ask us for the weekend dispatch or the ₹200 code.</li>
-          <li><strong>Usage:</strong> which pages and steps are used (for example, a checkout started or completed), to fix problems and improve the site. Our site analytics is cookie-free.</li>
+          <li><strong>Usage:</strong> which pages and steps are used (for example, a checkout started or completed, or a &ldquo;Book on &hellip;&rdquo; link clicked), to fix problems and improve the site. Our site analytics is cookie-free.</li>
         </ul>
       </section>
 
@@ -53,6 +53,10 @@ export default function PrivacyPage() {
           <li><strong>Our email provider:</strong> your email address, to send sign-in codes, booking confirmations and emails you asked for.</li>
           <li><strong>Hosting and database providers</strong> that run the site on our behalf, and authorities where the law requires it.</li>
         </ul>
+        <p>
+          When you follow a &ldquo;Book on &hellip;&rdquo; link to another booking site, we don&apos;t send it your
+          name or email. What you give that site is covered by its own privacy policy.
+        </p>
         <p>We don&apos;t sell your personal data.</p>
       </section>
 

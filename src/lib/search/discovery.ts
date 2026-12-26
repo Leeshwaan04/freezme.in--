@@ -1,5 +1,7 @@
 import { releaseExpiredHolds } from "@/lib/bookings/holds";
 import { verifiedPartnerWhere } from "@/lib/partners/verified";
+import { externalListingsFor, type ExternalListing } from "@/lib/partners/external-listings";
+import { listedExperienceWhere } from "@/lib/partners/listed";
 import { ExperienceCategory, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { freezmeCache } from "@/lib/cache";
@@ -78,6 +80,8 @@ export interface DiscoveredExperience {
   personalizationScore: number;
   personalizationReason: string | null;
   catalogUpdatedAt: string;
+  /** Real listings on booking sites (BookMyShow, District, …) */
+  externalListings: ExternalListing[];
 }
 
 export async function discoverExperiences(params: DiscoverParams): Promise<{
@@ -124,6 +128,8 @@ export async function discoverExperiences(params: DiscoverParams): Promise<{
     city: "Mumbai",
     minGroupSize: { lte: partySize },
     maxGroupSize: { gte: partySize },
+    // Only experiences someone can actually book: a real link-out or a verified venue's slots
+    AND: [listedExperienceWhere()],
   };
 
   if (params.category && params.category !== "ALL") {
@@ -252,6 +258,7 @@ export async function discoverExperiences(params: DiscoverParams): Promise<{
         personalizationScore: Number(personalizationScore.toFixed(1)),
         personalizationReason: reasons[0] ?? null,
         catalogUpdatedAt: exp.catalogUpdatedAt.toISOString(),
+        externalListings: externalListingsFor(exp.freezmeId),
       };
     })
     .filter((item) => item.distanceKm <= radiusKm)

@@ -1,5 +1,15 @@
 import { ExperienceCategory } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { listedExperienceWhere } from "@/lib/partners/listed";
+import { verifiedPartnerWhere } from "@/lib/partners/verified";
+
+/** Nothing bookable matches the request, so there is no honest plan to show. */
+export class NoBookablePlanError extends Error {
+  constructor() {
+    super("No bookable experiences match this request yet.");
+    this.name = "NoBookablePlanError";
+  }
+}
 
 export interface ExtractedIntent {
   mood: string;
@@ -109,10 +119,17 @@ export async function generateConciergeItinerary(params: {
       city: "Mumbai",
       minGroupSize: { lte: intent.partySize },
       maxGroupSize: { gte: intent.partySize },
+      // Only suggest what a visitor can actually book (on Freezme or a real listing elsewhere)
+      AND: [listedExperienceWhere()],
     },
     include: {
       liveSlots: {
-        where: { availableUnits: { gte: intent.partySize }, expiresAt: { gt: new Date() } },
+        where: {
+          availableUnits: { gte: intent.partySize },
+          expiresAt: { gt: new Date() },
+          startsAt: { gt: new Date() },
+          partner: verifiedPartnerWhere,
+        },
         orderBy: { finalPriceInr: "asc" },
         take: 1,
       },
@@ -234,6 +251,10 @@ export async function generateConciergeItinerary(params: {
     summary = `Curated ${chosenStops.length}-stop itinerary across ${Array.from(
       new Set(chosenStops.map((s) => s.experience.neighborhood))
     ).join(" & ")} built within your ₹${intent.budgetInr.toLocaleString("en-IN")} budget.`;
+  }
+
+  if (chosenStops.length === 0) {
+    throw new NoBookablePlanError();
   }
 
   const estimatedTotalInr = chosenStops.reduce(

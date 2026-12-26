@@ -37,6 +37,21 @@ export default function TermsPage() {
       </section>
 
       <section>
+        <h2>Experiences booked on other sites</h2>
+        <p>
+          Many experiences on {legal.brand} are sold by other booking sites, such as BookMyShow, District, SortMyScene
+          or MakeMyTrip, or by the venue&apos;s own website. For these we show a &ldquo;Book on &hellip;&rdquo; button
+          that opens that site&apos;s listing in a new tab.
+        </p>
+        <ul>
+          <li>You book and pay on that site, under its terms. {legal.brand} does not take your payment, issue the ticket or handle cancellations and refunds for those bookings; contact the site you booked with.</li>
+          <li>Prices, dates and availability on {legal.brand} for these experiences are a guide. The price and terms shown on the other site when you pay are the ones that apply.</li>
+          <li>{legal.brand} is independent and is not part of those sites. We may be paid a referral fee by some of them; it doesn&apos;t change the price you pay.</li>
+          <li>Coupons, Passport points and Passport Pro benefits apply only to bookings paid on {legal.brand}.</li>
+        </ul>
+      </section>
+
+      <section>
         <h2>Your account</h2>
         <ul>
           <li>You sign in with a one-time code sent to your email. Keep access to that inbox secure; anyone who can read it can sign in as you.</li>

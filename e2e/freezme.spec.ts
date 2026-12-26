@@ -200,16 +200,60 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     guards.assertClean();
   });
 
-  test("experience without a verified venue slot offers a lead form instead of a payment button", async ({ page, request }) => {
+  test("an experience sold on another site links to its real listing instead of taking payment", async ({ page, request }) => {
     const discover = await request.get("/api/discover?radiusKm=25");
-    const items = ((await discover.json()) as { items: Array<{ slug: string; hasLiveInventory: boolean }> }).items;
-    const notOpen = items.find((i) => !i.hasLiveInventory);
-    test.skip(!notOpen, "every catalog item currently has a bookable venue slot");
+    type Item = { slug: string; freezmeId: string; hasLiveInventory: boolean; externalListings: Array<{ url: string; platform: string }> };
+    const items = ((await discover.json()) as { items: Item[] }).items;
+    const linked = items.find((i) => !i.hasLiveInventory && i.externalListings.length > 0);
+    test.skip(!linked, "no catalog item is currently link-out only");
+    const listing = linked!.externalListings[0];
 
-    await page.goto(`/experiences/${notOpen!.slug}`, { waitUntil: "networkidle" });
-    await expect(page.getByText("Not open for online booking yet").first()).toBeVisible();
+    // Never load the real booking site from a test run
+    const listingHost = new URL(listing.url).hostname;
+    await page.context().route((url) => url.hostname === listingHost, (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<title>external</title>" }),
+    );
+
+    const guards = attachRuntimeGuards(page);
+    await page.goto(`/experiences/${linked!.slug}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 2, name: /^Book on / })).toBeVisible();
+    await expect(page.getByText(/You'll book and pay on .+ Prices, availability and refunds are set there\./).first()).toBeVisible();
     await expect(page.getByRole("button", { name: /Book seats/i })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Email Me ₹200 Off/i }).first()).toBeVisible();
+    await expect(page.locator("#book").getByText(/FREEZME200|Pick a slot/)).toHaveCount(0);
+
+    const link = page.locator(`#book a[href="${listing.url}"]`).first();
+    await expect(link).toBeVisible();
+    expect(await link.getAttribute("target")).toBe("_blank");
+    expect((await link.getAttribute("rel"))!.split(" ")).toEqual(expect.arrayContaining(["noopener", "noreferrer", "nofollow"]));
+
+    // The click is counted (no personal data), and the listing opens in a new tab
+    const [beacon, popup] = await Promise.all([
+      page.waitForRequest((r) => r.url().endsWith("/api/analytics") && (r.postData() ?? "").includes("OUTBOUND_BOOKING_CLICK")),
+      page.waitForEvent("popup"),
+      link.click(),
+    ]);
+    expect(JSON.parse(beacon.postData()!)).toMatchObject({ meta: { platform: listing.platform, freezmeId: linked!.freezmeId, placement: "detail" } });
+    expect(popup.url()).toBe(listing.url);
+    await popup.close();
+    guards.assertClean();
+  });
+
+  test("an experience nobody can book is hidden everywhere: no page, no search result, no sitemap entry", async ({ page, request }) => {
+    // Seeded with no venue slots and no real listing
+    const hidden = "powai-lakeside-craft-bowling";
+    expect((await request.get(`/experiences/${hidden}`)).status()).toBe(404);
+    expect((await request.get(`/api/experiences/${hidden}`)).status()).toBe(404);
+    const discover = (await (await request.get("/api/discover?radiusKm=50")).json()) as {
+      items: Array<{ slug: string; hasLiveInventory: boolean; externalListings: unknown[] }>;
+    };
+    expect(discover.items.map((i) => i.slug)).not.toContain(hidden);
+    for (const item of discover.items) {
+      expect(item.hasLiveInventory || item.externalListings.length > 0, `${item.slug} must be bookable somewhere`).toBe(true);
+    }
+    expect(await (await request.get("/sitemap.xml")).text()).not.toContain(`/experiences/${hidden}`);
+
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.getByText("Neon Bowling Lanes", { exact: false })).toHaveCount(0);
   });
 
   test("full purchase: inline email sign-in, server-validated coupon, hold, payment, confirmation, final-sale bookings", async ({ page }) => {
@@ -448,13 +492,14 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
 
     await page.getByPlaceholder(/Search comedy, rooftop/i).fill("Habitat");
     await page.getByRole("button", { name: /^Search$/i }).click();
-    await expect(page.getByText("The Habitat Saturday Comedy Showcase").first()).toBeVisible();
+    await expect(page.getByText("Live comedy at The Habitat, Khar").first()).toBeVisible();
 
-    await page.locator("article", { hasText: "The Habitat Saturday Comedy Showcase" }).getByRole("button", { name: /See slots/i }).click();
+    await page.locator("article", { hasText: "Live comedy at The Habitat, Khar" }).getByRole("button", { name: /See slots/i }).click();
     const drawer = page.getByRole("dialog", { name: "Experience details and slots" });
     await expect(drawer).toBeVisible();
     await expect(drawer.getByText("E2E Habitat Box Office")).toBeVisible();
-    await expect(drawer.getByText(/BookMyShow|District/)).toHaveCount(0);
+    // Slots come only from verified venues; other sites appear only as links to real listings, never as fake suppliers
+    await expect(drawer.getByText(/BookMyShow|District by|District app|District feed/)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     guards.assertClean();
@@ -517,7 +562,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
 
     const stop = page
       .locator("div")
-      .filter({ has: page.getByRole("heading", { level: 3, name: "The Habitat Saturday Comedy Showcase" }) })
+      .filter({ has: page.getByRole("heading", { level: 3, name: "Live comedy at The Habitat, Khar" }) })
       .filter({ has: page.getByRole("button", { name: /Book Stop/i }) })
       .last();
     await stop.getByRole("button", { name: /Book Stop/i }).click();
@@ -550,7 +595,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     expect(booked).toMatchObject({ quantity: 3, status: "CONFIRMED" });
 
     await page.goto("/passport", { waitUntil: "networkidle" });
-    await expect(page.getByText(/reward for The Habitat Saturday Comedy Showcase/)).toBeVisible();
+    await expect(page.getByText(/reward for Live comedy at The Habitat, Khar/)).toBeVisible();
 
     expect(await gmv()).toBeGreaterThanOrEqual(gmvBefore + booked!.totalPaidInr);
     await admin.context.close();
@@ -616,7 +661,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
   test("discovery: a category narrows the results, and a search with no matches offers a way back", async ({ page }) => {
     const guards = attachRuntimeGuards(page);
     await page.goto("/", { waitUntil: "networkidle" });
-    const cards = page.locator("article").filter({ has: page.getByRole("button", { name: /See slots|Get notified/i }) });
+    const cards = page.locator("article").filter({ has: page.getByRole("button", { name: /See slots|Get notified|Details/i }) });
     const discovered = () => page.waitForResponse((r) => r.url().includes("/api/discover") && r.status() === 200);
 
     await Promise.all([discovered(), page.getByRole("button", { name: "Events", exact: true }).click()]);
@@ -659,7 +704,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await listing.click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByText(/Pick a slot|Not open for online booking yet/).first()).toBeVisible();
+    await expect(page.getByText(/Pick a slot|Where to book|Not open for online booking yet/).first()).toBeVisible();
     guards.assertClean();
   });
 
@@ -759,18 +804,21 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(/Checking live slots/)).toHaveCount(0);
     expect(
-      (await dialog.getByRole("checkbox", { name: /^Include / }).count()) + (await dialog.getByText("Not bookable online yet").count()),
+      (await dialog.getByRole("checkbox", { name: /^Include / }).count()) +
+        (await dialog.getByText(/^(Not bookable online yet|Booked on .+)$/).count()),
     ).toBeGreaterThanOrEqual(2);
     await expect(dialog.getByRole("button", { name: "Sign in to hold your seats" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
     // CSS match (not a role query), so the cards hidden behind "Show all" are counted too
-    const cards = page.locator("article").filter({ has: page.locator("button", { hasText: /See slots|Get notified/i }) });
+    const cards = page.locator("article").filter({ has: page.locator("button", { hasText: /See slots|Get notified|Details/i }) });
     const total = await cards.count();
-    expect(total, "the local catalog lists more than six experiences").toBeGreaterThan(6);
-    await expect(cards.filter({ visible: true })).toHaveCount(6);
-    await page.getByRole("button", { name: `Show all ${total} experiences` }).click();
+    expect(total, "the home page lists the bookable experiences").toBeGreaterThan(0);
+    if (total > 6) {
+      await expect(cards.filter({ visible: true })).toHaveCount(6);
+      await page.getByRole("button", { name: `Show all ${total} experiences` }).click();
+    }
     await expect(cards.filter({ visible: true })).toHaveCount(total);
     await expect(page.getByRole("button", { name: /^Show all \d+ experiences$/ })).toHaveCount(0);
     guards.assertClean();
@@ -867,7 +915,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     expect(((await manifestRes.json()) as { name?: string }).name).toContain("Freezme");
 
     await page.goto("/experiences/habitat-comedy-underground", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { level: 1, name: /The Habitat Saturday Comedy Showcase/i })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Live comedy at The Habitat, Khar/i })).toBeVisible();
     await expect(page.getByText("Pick a slot")).toBeVisible();
     await expect(page.getByRole("link", { name: /Share on WhatsApp/i })).toBeVisible();
     expect(await page.locator('link[rel="canonical"]').getAttribute("href")).toContain("/experiences/habitat-comedy-underground");

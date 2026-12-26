@@ -29,6 +29,8 @@ import { useAuth } from "@/components/AuthProvider";
 import { SupplierCompareDrawer } from "@/components/SupplierCompareDrawer";
 import { BookingCheckoutModal } from "@/components/BookingCheckoutModal";
 import { BookPlanButton } from "@/components/BookPlanButton";
+import { ExternalBookingLink, siteNames } from "@/components/ExternalBookingLinks";
+import { externalListingsFor } from "@/lib/partners/external-listings";
 import {
   formatInr,
   type ComparedOffer,
@@ -916,6 +918,15 @@ export function HomeExperienceOS({
                       >
                         Details &amp; slots
                       </button>
+                      {!stop.slotId && externalListingsFor(stop.experience.freezmeId)[0] ? (
+                        <ExternalBookingLink
+                          listing={externalListingsFor(stop.experience.freezmeId)[0]}
+                          freezmeId={stop.experience.freezmeId}
+                          placement="plan-stop"
+                          variant="small"
+                          className="flex-1"
+                        />
+                      ) : (
                       <button
                         type="button"
                         disabled={bookingStopLoadingId === stop.experienceId}
@@ -931,6 +942,7 @@ export function HomeExperienceOS({
                           </>
                         )}
                       </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -1501,7 +1513,9 @@ export function HomeExperienceOS({
                   <div className="flex items-baseline justify-between gap-2">
                     <div>
                       <span className="font-mono-data text-[11px] text-[#5A544C] block">
-                        Est. {formatInr(exp.indicativePriceInr)}/pp
+                        {!exp.hasLiveInventory && exp.externalListings.length > 0
+                          ? "Prices on the booking site"
+                          : `Est. ${formatInr(exp.indicativePriceInr)}/pp`}
                       </span>
                       {exp.nextSlotLabel && (
                         <span className="font-mono-data text-[11px] text-[#141312] block truncate max-w-[190px]">
@@ -1517,6 +1531,10 @@ export function HomeExperienceOS({
                             Live from {formatInr(exp.lowestLivePriceInr)}
                           </span>
                         </>
+                      ) : exp.externalListings.length > 0 ? (
+                        <span className="text-[11px] font-medium text-[#5A544C]">
+                          Booked on {siteNames(exp.externalListings)}
+                        </span>
                       ) : (
                         <span className="text-[11px] font-medium text-[#5A544C]">
                           Not open for booking yet
@@ -1532,15 +1550,28 @@ export function HomeExperienceOS({
                       className="flex-1 inline-flex items-center justify-center gap-1 border border-[#E5DDD0] bg-white px-3 py-2 text-xs font-semibold text-[#141312] transition hover:border-[#141312]"
                     >
                       <Layers className="h-3.5 w-3.5 text-[#D94E28]" />
-                      {exp.hasLiveInventory ? "See slots" : "Get notified"}
+                      {exp.hasLiveInventory
+                        ? "See slots"
+                        : exp.externalListings.length > 0
+                          ? "Details"
+                          : "Get notified"}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setCompareExperienceId(exp.id)}
-                      className="inline-flex items-center justify-center gap-1 bg-[#D94E28] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#B93D1B]"
-                    >
-                      {exp.hasLiveInventory ? "Book seats" : "Details"}
-                    </button>
+                    {!exp.hasLiveInventory && exp.externalListings[0] ? (
+                      <ExternalBookingLink
+                        listing={exp.externalListings[0]}
+                        freezmeId={exp.freezmeId}
+                        placement="card"
+                        variant="small"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setCompareExperienceId(exp.id)}
+                        className="inline-flex items-center justify-center gap-1 bg-[#D94E28] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#B93D1B]"
+                      >
+                        {exp.hasLiveInventory ? "Book seats" : "Details"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
