@@ -15,6 +15,7 @@ export interface RealVenueContent {
   subtitle: string;
   description: string;
   subcategory: string;
+  neighborhood: string;
   address: string;
   vibeKeywords: string[];
 }
@@ -26,6 +27,7 @@ export const REAL_VENUE_CONTENT: Record<string, RealVenueContent> = {
     description:
       "Subko's café at Mary Lodge in Ranwar, Bandra West. Book a table on District, where the café's menu, prices and opening hours are listed.",
     subcategory: "Café",
+    neighborhood: "Bandra West",
     address: "21A Ground Floor, Mary Lodge, Ranwar, Chapel Rd, Bandra West, Mumbai 400050",
     vibeKeywords: ["coffee", "cafe", "bakery", "bandra", "afternoon", "family"],
   },
@@ -35,6 +37,7 @@ export const REAL_VENUE_CONTENT: Record<string, RealVenueContent> = {
     description:
       "The Habitat is a comedy and music café in Khar West that puts on stand-up and other live shows. See what's on and book tickets on District or on The Habitat's own website; line-ups, show times and prices are listed there.",
     subcategory: "Comedy Show",
+    neighborhood: "Khar West",
     address: "1st Floor, Hotel Unicontinental, 3rd Rd, Khar West, Mumbai 400052",
     vibeKeywords: ["comedy", "standup", "laugh", "bandra", "khar", "live", "evening"],
   },
@@ -44,6 +47,7 @@ export const REAL_VENUE_CONTENT: Record<string, RealVenueContent> = {
     description:
       "AER is the rooftop bar and lounge at the Four Seasons Hotel in Worli, open from 5 PM. Book a table on District, where the menu and prices are listed.",
     subcategory: "Rooftop Bar",
+    neighborhood: "Worli",
     address: "Four Seasons Hotel, 1/136 Dr E Moses Rd, Worli, Mumbai 400018",
     vibeKeywords: ["rooftop", "bar", "cocktails", "worli", "evening", "romantic"],
   },
@@ -53,6 +57,7 @@ export const REAL_VENUE_CONTENT: Record<string, RealVenueContent> = {
     description:
       "Go-karting at Smaaash Utopia City in the Kamala Mills compound, Lower Parel. Book on Smaaash's own site, which shows current times, prices and group options.",
     subcategory: "Go-Karting & Racing",
+    neighborhood: "Lower Parel",
     address:
       "Smaaash Utopia City, Gate 4, Trade View Bldg, Kamala Mills, Pandurang Budhkar Marg, Lower Parel, Mumbai 400013",
     vibeKeywords: ["karting", "racing", "exciting", "friends", "adrenaline", "birthday"],
@@ -63,6 +68,7 @@ export const REAL_VENUE_CONTENT: Record<string, RealVenueContent> = {
     description:
       "A premium PVR INOX cinema on the 3rd floor of Jio World Plaza in BKC. Showtimes, screen formats and ticket prices are on PVR INOX's own page, where you book.",
     subcategory: "Premium Cinema",
+    neighborhood: "BKC",
     address: "3rd Floor, Jio World Plaza, G Block, Bandra Kurla Complex, Bandra East, Mumbai 400051",
     vibeKeywords: ["movie", "cinema", "film", "family", "bkc", "bandra"],
   },
