@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Clock, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Clock, Compass, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
 
@@ -44,14 +44,14 @@ export default async function MumbaiItinerariesDirectoryPage() {
         </h1>
         <p className="text-base text-[#5A544C] max-w-3xl">
           One search, one timed route, multiple Mumbai experiences. Open any curated plan to inspect
-          each stop, see bookable slots, or customize it in the Concierge.
+          each stop, see bookable slots, or customize it in the planner.
         </p>
         <Link
           href="/"
           className="inline-flex items-center gap-2 rounded-xl bg-[#141312] px-5 py-3 text-xs font-semibold text-white hover:bg-[#D94E28] transition"
         >
-          <Sparkles className="h-4 w-4" />
-          Generate Custom Mumbai Plan
+          <Compass className="h-4 w-4" />
+          Build your own plan
         </Link>
       </header>
 

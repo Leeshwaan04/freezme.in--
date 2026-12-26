@@ -5,9 +5,9 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
+  Compass,
   MapPin,
   ShieldCheck,
-  Sparkles,
   Star,
   Users,
 } from "lucide-react";
@@ -196,8 +196,8 @@ export default async function MumbaiGuidePage({
             href={`/?prompt=${encodeURIComponent(guide.conciergePrompt)}`}
             className="inline-flex items-center gap-2 rounded-xl bg-[#141312] px-5 py-3 text-sm font-semibold text-white hover:bg-[#D94E28] transition"
           >
-            <Sparkles className="h-4 w-4" />
-            Ask AI Concierge: &ldquo;{guide.conciergePrompt}&rdquo;
+            <Compass className="h-4 w-4" />
+            Plan this: &ldquo;{guide.conciergePrompt}&rdquo;
           </Link>
           <Link
             href="/plans"

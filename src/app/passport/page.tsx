@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
+  ArrowDownRight,
+  ArrowUpRight,
   Award,
   CheckCircle2,
+  Crown,
   Loader2,
-  ArrowUpRight,
-  ArrowDownRight,
-  Sparkles,
   Save,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
@@ -389,7 +389,7 @@ export default function PassportPage() {
                   {upgradingPro ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Sparkles className="h-4 w-4" />
+                    <Crown className="h-4 w-4" />
                   )}
                   Activate Passport Pro · ₹299
                 </button>
@@ -596,7 +596,7 @@ export default function PassportPage() {
                     Points History ({data.ledger.length})
                   </h2>
                 </div>
-                <Sparkles className="h-5 w-5 text-[#C98A2C]" />
+                <Crown className="h-5 w-5 text-[#C98A2C]" />
               </div>
 
               <div className="divide-y divide-[#E5DDD0] max-h-[540px] overflow-y-auto">

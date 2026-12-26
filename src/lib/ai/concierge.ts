@@ -91,126 +91,6 @@ export function extractIntentFromPrompt(prompt: string, overrides?: { partySize?
   };
 }
 
-interface LlmPlannedStop {
-  freezmeId: string;
-  timeLabel: string;
-  roleLabel: string;
-  rationale: string;
-}
-
-interface LlmItineraryPlan {
-  title: string;
-  summary: string;
-  stops: LlmPlannedStop[];
-}
-
-/** A slow model must not hold the visitor's plan hostage: past this, we fall back to the built-in planner. */
-const LLM_TIMEOUT_MS = 12_000;
-
-/**
- * Says why a model call was skipped, so a revoked key or a quota problem shows up in the logs
- * instead of silently downgrading every plan. Logs the HTTP status and the provider's error code only,
- * never the key or the visitor's prompt.
- */
-async function warnLlmFailure(provider: string, res: Response) {
-  let code = "";
-  try {
-    const body = (await res.json()) as { error?: { status?: string; code?: string | number; type?: string } };
-    code = String(body?.error?.status ?? body?.error?.code ?? body?.error?.type ?? "");
-  } catch {
-    // Body was not JSON; the status is enough.
-  }
-  console.warn(`[concierge] ${provider} returned HTTP ${res.status}${code ? ` (${code})` : ""}; using the built-in planner.`);
-}
-
-function warnLlmError(provider: string, error: unknown) {
-  const reason =
-    error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
-      ? `timed out after ${LLM_TIMEOUT_MS / 1000}s`
-      : error instanceof Error
-        ? error.name
-        : "failed";
-  console.warn(`[concierge] ${provider} ${reason}; using the built-in planner.`);
-  return null;
-}
-
-async function callGeminiConcierge(systemPrompt: string, userPrompt: string): Promise<LlmItineraryPlan | null> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
-
-  // The key goes in a header, not the URL, so it never lands in request logs or error messages.
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
-  const res = await fetch(url, {
-    method: "POST",
-    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\nUser request:\n${userPrompt}` }] }],
-      generationConfig: {
-        temperature: 0.4,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
-
-  if (!res.ok) {
-    await warnLlmFailure("gemini", res);
-    return null;
-  }
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    console.warn("[concierge] gemini returned no plan text; using the built-in planner.");
-    return null;
-  }
-  try {
-    return JSON.parse(rawText) as LlmItineraryPlan;
-  } catch {
-    console.warn("[concierge] gemini returned a plan that was not valid JSON; using the built-in planner.");
-    return null;
-  }
-}
-
-async function callOpenAiConcierge(systemPrompt: string, userPrompt: string): Promise<LlmItineraryPlan | null> {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) return null;
-
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      temperature: 0.4,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    await warnLlmFailure("openai", res);
-    return null;
-  }
-  const data = await res.json();
-  const rawText = data?.choices?.[0]?.message?.content;
-  if (!rawText) {
-    console.warn("[concierge] openai returned no plan text; using the built-in planner.");
-    return null;
-  }
-  try {
-    return JSON.parse(rawText) as LlmItineraryPlan;
-  } catch {
-    console.warn("[concierge] openai returned a plan that was not valid JSON; using the built-in planner.");
-    return null;
-  }
-}
-
 export async function generateConciergeItinerary(params: {
   prompt: string;
   partySize?: number;
@@ -245,49 +125,8 @@ export async function generateConciergeItinerary(params: {
 
   const candidateByFreezmeId = new Map(candidates.map((c) => [c.freezmeId, c]));
 
-  const catalogDigest = candidates.map((c) => ({
-    freezmeId: c.freezmeId,
-    title: c.title,
-    category: c.category,
-    subcategory: c.subcategory,
-    neighborhood: c.neighborhood,
-    moodTags: c.moodTags,
-    perPersonEstimateInr: c.indicativePriceInr,
-    estimatedForPartyInr: c.indicativePriceInr * intent.partySize,
-    durationMinutes: c.durationMinutes,
-    pairsWith: c.outgoingEdges.map((e) => `${e.toExperience.freezmeId} (${e.relationType}: ${e.reason})`),
-  }));
-
-  const systemPrompt = `You are Freezme Experience OS Concierge for Mumbai.
-Build a cohesive 3-stop (or 2-stop if budget is tight under ₹2200) experience itinerary ONLY using freezmeId values from the provided catalog JSON.
-Total estimatedForPartyInr across chosen stops MUST stay at or below the user's budget (${intent.budgetInr} INR) for ${intent.partySize} people whenever feasible.
-Respond strictly as JSON:
-{
-  "title": "Short editorial itinerary title",
-  "summary": "1-2 sentence explanation of why these stops flow naturally together in Mumbai",
-  "stops": [
-    {
-      "freezmeId": "exact freezmeId from catalog",
-      "timeLabel": "e.g. 5:00 PM",
-      "roleLabel": "e.g. Coffee & Dessert",
-      "rationale": "1 short sentence explaining why this stop fits"
-    }
-  ]
-}
-Catalog:\n${JSON.stringify(catalogDigest)}`;
-
-  const providerPref = process.env.FREEZME_LLM_PROVIDER ?? "auto";
-  let llmPlan: LlmItineraryPlan | null = null;
-  let llmProvider = "experience-graph-local";
-
-  if (providerPref === "gemini" || (providerPref === "auto" && process.env.GEMINI_API_KEY)) {
-    llmPlan = await callGeminiConcierge(systemPrompt, params.prompt).catch((error) => warnLlmError("gemini", error));
-    if (llmPlan) llmProvider = "gemini-2.5-flash";
-  }
-  if (!llmPlan && (providerPref === "openai" || (providerPref === "auto" && process.env.OPENAI_API_KEY))) {
-    llmPlan = await callOpenAiConcierge(systemPrompt, params.prompt).catch((error) => warnLlmError("openai", error));
-    if (llmPlan) llmProvider = "openai-gpt-4o-mini";
-  }
+  // Plans come from the built-in planner only: no AI or third-party model is called.
+  const llmProvider = "experience-graph-local";
 
   let chosenStops: Array<{
     experience: (typeof candidates)[number];
@@ -299,34 +138,8 @@ Catalog:\n${JSON.stringify(catalogDigest)}`;
   let title = "";
   let summary = "";
 
-  if (llmPlan && Array.isArray(llmPlan.stops) && llmPlan.stops.length > 0) {
-    const valid = llmPlan.stops
-      .map((s) => {
-        const exp = candidateByFreezmeId.get(s.freezmeId);
-        if (!exp) return null;
-        return {
-          experience: exp,
-          timeLabel: s.timeLabel || "6:30 PM",
-          roleLabel: s.roleLabel || exp.subcategory,
-          rationale: s.rationale || exp.subtitle,
-        };
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
-
-    if (valid.length >= 2) {
-      chosenStops = valid;
-      title = llmPlan.title;
-      summary = llmPlan.summary;
-    } else {
-      console.warn(
-        `[concierge] ${llmProvider} picked ${valid.length} bookable stop(s) out of ${llmPlan.stops.length}; using the built-in planner.`,
-      );
-    }
-  }
-
   if (chosenStops.length === 0) {
-    // Deterministic Experience Graph Planner fallback. Record it as such, even if a model answered.
-    llmProvider = "experience-graph-local";
+    // Built-in planner: scores experiences on mood, area, budget and what pairs well together
     const perPersonBudget = intent.budgetInr / Math.max(1, intent.partySize);
     const scored = candidates
       .map((c) => {

@@ -5,15 +5,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
-  Users,
-  Plus,
-  Vote,
-  Calendar,
   ArrowRight,
-  X,
-  Loader2,
+  Calendar,
   Check,
-  Sparkles,
+  Loader2,
+  Plus,
+  Users,
+  Vote,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import {
@@ -202,7 +201,7 @@ export default function GroupPlansPage() {
         <div className="border border-[#E5DDD0] bg-white p-12 text-center space-y-4">
           <p className="font-serif-display text-3xl text-[#141312]">No active group plans yet.</p>
           <p className="text-sm text-[#5A544C]">
-            Create a shareable Mumbai voting room or convert an AI Concierge plan from Discover.
+            Create a shareable Mumbai voting room or turn any plan from the home page into a vote.
           </p>
           <button
             type="button"
@@ -514,7 +513,7 @@ export default function GroupPlansPage() {
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Sparkles className="h-4 w-4" />
+                  <Users className="h-4 w-4" />
                 )}
                 Launch Shareable Voting Room
               </button>

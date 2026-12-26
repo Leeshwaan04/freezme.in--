@@ -24,7 +24,7 @@ export function Footer() {
             <ul className="space-y-1.5 text-sm font-medium text-[#141312]">
               <li>
                 <Link href="/" className="transition hover:text-[#D94E28]">
-                  Plan with AI Concierge
+                  Plan my evening
                 </Link>
               </li>
               <li>

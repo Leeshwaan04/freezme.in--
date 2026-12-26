@@ -16,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
           "/plans",
           "/plans/",
         ],
-        // "/?prompt=" links build a fresh AI plan on load: not content to index, and not worth
+        // "/?prompt=" links build a fresh plan on load: not content to index, and not worth
         // spending model calls on crawlers.
         disallow: ["/api/", "/admin", "/business", "/bookings", "/passport", "/*?prompt="],
       },

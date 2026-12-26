@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Compass, Layers, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Compass, Layers, ShieldCheck } from "lucide-react";
 import { MUMBAI_GUIDES, type MumbaiGuideGroup } from "@/lib/seo/mumbai-guides";
 
 function getSiteUrl(): string {
@@ -72,8 +72,8 @@ export default function MumbaiGuidesHubPage() {
             href="/"
             className="inline-flex items-center gap-2 rounded-xl bg-[#141312] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D94E28] transition"
           >
-            <Sparkles className="h-4 w-4" />
-            Launch AI Experience Concierge
+            <Compass className="h-4 w-4" />
+            Plan my evening
           </Link>
           <Link
             href="/itineraries"

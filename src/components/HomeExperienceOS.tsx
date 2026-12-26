@@ -5,24 +5,25 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Sparkles,
-  Search,
-  MapPin,
-  Clock,
-  Star,
-  CheckCircle2,
   ArrowRight,
-  Users,
-  SlidersHorizontal,
-  Vote,
-  RefreshCw,
-  Loader2,
-  Compass,
   Award,
-  Layers,
-  UserPlus,
   Calendar,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Gift,
+  Heart,
+  Layers,
+  Loader2,
+  MapPin,
+  RefreshCw,
+  Search,
   ShieldCheck,
+  SlidersHorizontal,
+  Star,
+  UserPlus,
+  Users,
+  Vote,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { SupplierCompareDrawer } from "@/components/SupplierCompareDrawer";
@@ -153,7 +154,7 @@ export function HomeExperienceOS({
   const timelineRef = useRef<HTMLElement | null>(null);
   const discoveryRef = useRef<HTMLElement | null>(null);
 
-  // AI Concierge state
+  // Planner state
   const [prompt, setPrompt] = useState(
     initialPrompt || "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000"
   );
@@ -287,7 +288,7 @@ export function HomeExperienceOS({
     [searchQuery, selectedMood, selectedCategory, selectedNeighborhood, radiusKm, maxBudget, partySize]
   );
 
-  // "Ask AI Concierge: …" / "Customize in Concierge" links carry a prompt. Build that plan on
+  // "Plan this: …" / "Customize this plan" links carry a prompt. Build that plan on
   // arrival instead of showing the curated one with the request sitting unrun in the box.
   const ranLinkedPromptRef = useRef(false);
   useEffect(() => {
@@ -396,7 +397,7 @@ export function HomeExperienceOS({
       setBudgetInr(data.itinerary.budgetInr);
       timelineRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch {
-      setConciergeError("Network error contacting AI Concierge.");
+      setConciergeError("Network error. Please try again.");
     } finally {
       setGeneratingPlan(false);
     }
@@ -611,7 +612,7 @@ export function HomeExperienceOS({
               real slots you can book in a single payment, and share with friends.
             </p>
 
-            {/* "Just Ask Freezme" AI Concierge Bar */}
+            {/* Planner: describe your evening */}
             <form
               noValidate
               onSubmit={(e) => void handleGeneratePlan(e)}
@@ -619,7 +620,7 @@ export function HomeExperienceOS({
             >
               <div className="flex items-center justify-between mb-2.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#D94E28]">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Compass className="h-3.5 w-3.5" />
                   Describe your evening
                 </span>
                 <span className="font-mono-data text-[11px] text-[#5A544C]">
@@ -687,7 +688,7 @@ export function HomeExperienceOS({
                     {generatingPlan ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Sparkles className="h-4 w-4" />
+                      <Compass className="h-4 w-4" />
                     )}
                     Build Mumbai Plan
                   </button>
@@ -1461,7 +1462,7 @@ export function HomeExperienceOS({
                     {exp.personalizationReason && (
                       <div className="absolute bottom-2.5 left-3 right-3">
                         <span className="inline-flex items-center gap-1 bg-[#C98A2C] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#141312]">
-                          <Sparkles className="h-3 w-3" />
+                          <Heart className="h-3 w-3" />
                           Matched to your taste · {exp.personalizationReason}
                         </span>
                       </div>
@@ -1647,7 +1648,7 @@ export function HomeExperienceOS({
               {waitlistSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Sparkles className="h-4 w-4 text-[#C98A2C]" />
+                <Gift className="h-4 w-4 text-[#C98A2C]" />
               )}
               Send My FREEZME200 Code &amp; Weekend Plan
             </button>

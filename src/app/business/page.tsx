@@ -2,15 +2,14 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  Store,
-  PlusCircle,
   CalendarPlus,
-  Loader2,
-  CheckCircle2,
-  Sparkles,
-  IndianRupee,
-  Code2,
   Check,
+  CheckCircle2,
+  Code2,
+  IndianRupee,
+  Loader2,
+  PlusCircle,
+  Store,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { formatInr, type BusinessInventoryResponse } from "@/lib/client-types";
@@ -289,7 +288,7 @@ export default function BusinessPortalPage() {
                 discovery with zero upfront cost.
               </p>
               <ul className="space-y-2 text-xs text-[#141312]">
-                <li>• Dedicated canonical venue page on Google &amp; AI Concierge recommendations</li>
+                <li>• Your own venue page on Freezme, and a place in suggested evening plans</li>
                 <li>• ₹0 convenience fee positioning vs ticketing aggregators</li>
                 <li>• Shareable Partner Backlink Badge &amp; instant payout tracking</li>
               </ul>
@@ -784,7 +783,7 @@ export default function BusinessPortalPage() {
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <PlusCircle className="h-4 w-4" />
               )}
               {formMode === "NEW_EXPERIENCE"
                 ? "Publish Experience & Live Slot"

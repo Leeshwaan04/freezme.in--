@@ -31,7 +31,7 @@ export default function TermsPage() {
           and the payment on their behalf and pass your booking to them.
         </p>
         <p>
-          Plans suggested by our planner, including AI-written suggestions, are ideas. Before you pay, check the slot,
+          Plans suggested by our planner are ideas. Before you pay, check the slot,
           date, time, guest count and price shown at checkout: that is what you are booking.
         </p>
       </section>

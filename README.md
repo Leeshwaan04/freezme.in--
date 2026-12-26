@@ -39,7 +39,6 @@ Each reads the environment (or `.env`), changes nothing unless told to, and neve
 
 ```bash
 npx tsx scripts/check-dodo-products.ts         # Dodo products charge exactly the price shown (--fix makes Passport Pro tax-inclusive)
-npx tsx scripts/check-ai-providers.ts          # Gemini / OpenAI keys work (--generate also checks billing and quota)
 npx tsx scripts/check-coupons.ts               # advertised codes FREEZME200 and MUMBAI15 exist and aren't expiring
 npx tsx scripts/check-coupons.ts --extend-until 2027-12-31   # push their expiry out
 ```

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Clock, MapPin, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock, Compass, MapPin, ShieldCheck, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { ShareActions } from "@/components/ShareActions";
 import { BookPlanButton } from "@/components/BookPlanButton";
@@ -190,8 +190,8 @@ export default async function ItineraryCanonicalPage({
             href={`/?prompt=${encodeURIComponent(plan.prompt)}`}
             className="inline-flex items-center gap-2 rounded-xl bg-[#D94E28] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#B93D1B] transition"
           >
-            <Sparkles className="h-4 w-4" />
-            Customize in Concierge
+            <Compass className="h-4 w-4" />
+            Customize this plan
           </Link>
           <ShareActions
             path={`/itineraries/${plan.slug || plan.id}`}

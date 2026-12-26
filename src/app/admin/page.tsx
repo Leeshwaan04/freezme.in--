@@ -353,7 +353,7 @@ export default function AdminConsolePage() {
           {[
             { label: "Waitlist Leads", value: data?.validationMetrics.waitlistCount ?? "—" },
             { label: "Venue Leads (B2B)", value: data?.validationMetrics.merchantLeadCount ?? 0 },
-            { label: "AI Itineraries", value: data?.validationMetrics.itineraryCount ?? "—" },
+            { label: "Plans built", value: data?.validationMetrics.itineraryCount ?? "—" },
             { label: "Group Plans", value: data?.validationMetrics.groupPlanCount ?? "—" },
             {
               label: "Confirmed GMV",
@@ -381,12 +381,12 @@ export default function AdminConsolePage() {
             Analytics Funnel Telemetry (Live Postgres Events)
           </p>
           <span className="font-mono-data text-[11px] text-[#5A544C]">
-            Concierge → Hold → Paid → Open Table → Pro
+            Plan → Hold → Paid → Open Table → Pro
           </span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
           {[
-            { key: "CONCIERGE_GENERATED", label: "Concierge Plans" },
+            { key: "CONCIERGE_GENERATED", label: "Plans built" },
             { key: "WAITLIST_LEAD_CAPTURED", label: "Consumer Leads" },
             { key: "MERCHANT_LEAD_SUBMITTED", label: "B2B Venue Leads" },
             { key: "OTP_LOGIN_VERIFIED", label: "OTP Sign-Ins" },

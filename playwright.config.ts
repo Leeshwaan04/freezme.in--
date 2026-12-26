@@ -34,9 +34,7 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      // FREEZME_LLM_PROVIDER=local: plans come from the local experience graph, so runs are
-      // repeatable and never spend model calls.
-      "FREEZME_E2E_TEST_MODE=true FREEZME_E2E_RELAX_RATE_LIMITS=true FREEZME_LLM_PROVIDER=local FREEZME_ADMIN_EMAILS=e2e-admin@example.test npm run start -- -p 3099",
+      "FREEZME_E2E_TEST_MODE=true FREEZME_E2E_RELAX_RATE_LIMITS=true FREEZME_ADMIN_EMAILS=e2e-admin@example.test npm run start -- -p 3099",
     url: "http://127.0.0.1:3099/api/health",
     reuseExistingServer: false,
     timeout: 60_000,

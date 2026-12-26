@@ -6,9 +6,9 @@ import {
   ArrowLeft,
   ArrowRight,
   Clock,
+  Compass,
   MapPin,
   ShieldCheck,
-  Sparkles,
   Star,
   Users,
 } from "lucide-react";
@@ -441,8 +441,8 @@ export default async function ExperienceCanonicalPage({
                   )}`}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#FAF6F0] border border-[#D94E28]/40 px-3.5 py-2 text-xs font-semibold text-[#D94E28] hover:bg-[#D94E28] hover:text-white transition"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Build AI Evening Plan Around This
+                  <Compass className="h-3.5 w-3.5" />
+                  Build an evening plan around this
                 </Link>
               </div>
               <div className="pt-1">

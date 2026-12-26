@@ -435,7 +435,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     guards.assertClean();
   });
 
-  test("AI concierge builds a plan from a prompt, syncs party and budget, and checks real availability", async ({ page }) => {
+  test("the planner builds a plan from a prompt, syncs party and budget, and checks real availability", async ({ page }) => {
     const guards = attachRuntimeGuards(page);
     await page.goto("/", { waitUntil: "networkidle" });
 
@@ -638,10 +638,10 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await page.locator('a[href^="/itineraries/"]').first().click();
     await expect(page).toHaveURL(/\/itineraries\/[a-z0-9-]+/);
 
-    // "Customize in Concierge" builds that plan on arrival; nobody has to press Build again
+    // "Customize this plan" builds that plan on arrival; nobody has to press Build again
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/api/concierge") && r.request().method() === "POST"),
-      page.getByRole("link", { name: /Customize in Concierge/i }).click(),
+      page.getByRole("link", { name: /Customize this plan/i }).click(),
     ]);
     expect(res.status()).toBe(200);
     const built = ((await res.json()) as { itinerary: { prompt: string; partySize: number; budgetInr: number } }).itinerary;
@@ -808,7 +808,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     }
     await page.goto("/experiences/nonexistent-show");
     await expect(page.getByRole("heading", { level: 1, name: /didn.t make it to Mumbai/ })).toBeVisible();
-    await page.getByRole("link", { name: "Plan my evening" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Plan my evening" }).click();
     await expect(page).toHaveURL(/\/$/);
   });
 

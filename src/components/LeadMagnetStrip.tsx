@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Loader2, Mail, Sparkles } from "lucide-react";
+import { Gift, Loader2, Mail } from "lucide-react";
 
 interface LeadMagnetStripProps {
   defaultNeighborhood?: string;
@@ -103,7 +103,7 @@ export function LeadMagnetStrip({
             {submitting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" />
+              <Gift className="h-3.5 w-3.5" />
             )}
             Email Me ₹200 Off
           </button>

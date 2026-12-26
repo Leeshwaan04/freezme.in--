@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     template: "%s | Freezme Mumbai",
   },
   description:
-    "Discover, plan, and book curated Mumbai experiences. AI Experience Concierge, group plans with friends, solo-friendly Open Social Tables, and Freezme Passport rewards.",
+    "Discover, plan, and book curated Mumbai experiences. Evening plans built around your budget, group plans with friends, solo-friendly Open Social Tables, and Freezme Passport rewards.",
   keywords: [
     "things to do in mumbai",
     "mumbai experiences",
@@ -106,7 +106,7 @@ export default function RootLayout({
     name: "Freezme",
     url: siteUrl,
     description:
-      "AI-powered Mumbai experience discovery, weekend itineraries and social group plans.",
+      "Mumbai experience discovery, weekend itineraries and social group plans.",
     potentialAction: {
       "@type": "SearchAction",
       target: `${siteUrl}/?q={search_term_string}`,

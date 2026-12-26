@@ -51,7 +51,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
       {
         question: "How much does a complete Mumbai date night cost on Freezme?",
         answer:
-          "Date night experiences in Bandra, Worli, and Kala Ghoda typically range from ₹450/person for specialty coffee flights to ₹1,850/person for skyline rooftop dining. Most 3-stop AI itineraries fit cleanly inside ₹3,500–₹5,000 for two.",
+          "Date night experiences in Bandra, Worli, and Kala Ghoda typically range from ₹450/person for specialty coffee flights to ₹1,850/person for skyline rooftop dining. Most 3-stop plans fit cleanly inside ₹3,500–₹5,000 for two.",
       },
       {
         question: "Do I see the full price before I book?",
@@ -576,7 +576,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
       {
         question: "Can Freezme plan dinner + movie together automatically?",
         answer:
-          "Yes—tell the AI Concierge your budget and timing and it sequences pre-show coffee or post-show dining around live cinema showtimes.",
+          "Yes—tell the planner your budget and timing and it sequences pre-show coffee or post-show dining around live cinema showtimes.",
       },
     ],
   },

@@ -99,7 +99,7 @@ export default async function MumbaiGuideOpenGraphImage({
           }}
         >
           <div style={{ display: "flex", fontSize: "22px", color: "#A9B4C7" }}>
-            AI Experience Concierge | Group Plans | Passport Rewards
+            Evening plans | Group plans | Passport rewards
           </div>
           <div
             style={{

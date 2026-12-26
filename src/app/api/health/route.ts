@@ -19,11 +19,7 @@ export async function GET() {
     return NextResponse.json({
       status: "ok",
       database: "connected",
-      llmProvider: process.env.GEMINI_API_KEY
-        ? "gemini-live"
-        : process.env.OPENAI_API_KEY
-          ? "openai-live"
-          : "experience-graph-local",
+      planner: "built-in",
       paymentGateway,
       counts: { catalogCount, liveSlotCount, openTableCount },
       timestamp: new Date().toISOString(),

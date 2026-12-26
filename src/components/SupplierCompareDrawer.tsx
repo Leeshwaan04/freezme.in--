@@ -3,16 +3,16 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import {
-  X,
-  RefreshCw,
+  ArrowRight,
   CheckCircle2,
   Clock,
-  MapPin,
-  Star,
-  ArrowRight,
-  ShieldCheck,
-  Sparkles,
   Loader2,
+  MapPin,
+  RefreshCw,
+  ShieldCheck,
+  Star,
+  Tag,
+  X,
 } from "lucide-react";
 import {
   formatInr,
@@ -319,7 +319,7 @@ export function SupplierCompareDrawer({
                               )}
                               {offer.offerLabel && (
                                 <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#C98A2C]">
-                                  <Sparkles className="h-3 w-3" />
+                                  <Tag className="h-3 w-3" />
                                   {offer.offerLabel}
                                 </p>
                               )}

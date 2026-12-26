@@ -51,7 +51,6 @@ export default function PrivacyPage() {
           <li><strong>The venue you booked:</strong> your name, booking code, guest count, slot and any notes, so they can honour the booking.</li>
           <li><strong>Our payment partner, Dodo Payments:</strong> your name, email and the amount, to process the payment.</li>
           <li><strong>Our email provider:</strong> your email address, to send sign-in codes, booking confirmations and emails you asked for.</li>
-          <li><strong>Our AI providers (Google Gemini or OpenAI):</strong> the text of your plan request and our list of experiences, to write a plan. Don&apos;t include personal details in plan requests.</li>
           <li><strong>Hosting and database providers</strong> that run the site on our behalf, and authorities where the law requires it.</li>
         </ul>
         <p>We don&apos;t sell your personal data.</p>
