@@ -216,7 +216,7 @@ export async function generateConciergeItinerary(params: {
 
     const ordered = [...picked].sort((a, b) => {
       const rank = (cat: ExperienceCategory, sub: string) => {
-        if (/coffee|brunch|cafe|bakery/i.test(sub)) return 1;
+        if (/coffee|brunch|caf[eé]|bakery/i.test(sub)) return 1;
         if (cat === "ACTIVITIES" || cat === "SPORTS") return 2;
         if (cat === "EVENTS" || cat === "MOVIES") return 3;
         if (cat === "DINING") return 4;
@@ -234,8 +234,8 @@ export async function generateConciergeItinerary(params: {
       roleLabel: exp.subcategory,
       rationale:
         idx === 0
-          ? `Kick off in ${exp.neighborhood} with ${exp.subtitle.toLowerCase()}.`
-          : `Seamless transition ${exp.neighborhood === ordered[0].neighborhood ? "within " + exp.neighborhood : "nearby in " + exp.neighborhood} matching your ${intent.mood.replace("-", " ")} vibe.`,
+          ? `Start in ${exp.neighborhood} at ${exp.title}.`
+          : `Then ${exp.neighborhood === ordered[0].neighborhood ? "stay in" : "head to"} ${exp.neighborhood} for ${exp.title}.`,
     }));
 
     const moodLabel =
@@ -247,10 +247,18 @@ export async function generateConciergeItinerary(params: {
             ? "Adrenaline Plan"
             : "Unwind Escape";
 
-    title = `${intent.neighborhood ?? "Mumbai"} ${moodLabel} for ${intent.partySize}`;
-    summary = `Curated ${chosenStops.length}-stop itinerary across ${Array.from(
-      new Set(chosenStops.map((s) => s.experience.neighborhood))
-    ).join(" & ")} built within your ₹${intent.budgetInr.toLocaleString("en-IN")} budget.`;
+    // Name the area only if the plan is actually there, and only claim the budget when it fits
+    const areas = Array.from(new Set(chosenStops.map((s) => s.experience.neighborhood)));
+    const inAskedArea = intent.neighborhood && areas.includes(intent.neighborhood);
+    const planTotal = chosenStops.reduce((sum, s) => sum + s.experience.indicativePriceInr * intent.partySize, 0);
+    const budgetLabel = `₹${intent.budgetInr.toLocaleString("en-IN")}`;
+    title = `${inAskedArea ? intent.neighborhood : "Mumbai"} ${moodLabel} for ${intent.partySize}`;
+    summary =
+      `${chosenStops.length === 1 ? "One stop" : `${chosenStops.length} stops`} in ${areas.join(" & ")}` +
+      (planTotal <= intent.budgetInr
+        ? `, estimated within your ${budgetLabel} budget.`
+        : `. Estimated ₹${planTotal.toLocaleString("en-IN")} for ${intent.partySize}, more than your ${budgetLabel} budget: nothing bookable fits it yet.`) +
+      (intent.neighborhood && !inAskedArea ? ` Nothing in ${intent.neighborhood} can be booked yet.` : "");
   }
 
   if (chosenStops.length === 0) {
