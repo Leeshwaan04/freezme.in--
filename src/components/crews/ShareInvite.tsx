@@ -13,7 +13,7 @@ export function ShareInvite({ className = "" }: { className?: string }) {
     setNote(null);
     const data = {
       title: "Freezme Crews",
-      text: "Freezme Crews: six people, one Saturday in Mumbai. Free to join. Take the 2-minute quiz:",
+      text: "Freezme Crews: six people, one Saturday in Mumbai. Take the 2-minute quiz:",
       url: JOIN_URL,
     };
     if (typeof navigator.share === "function") {

@@ -25,7 +25,7 @@ export default function PrivacyPage() {
         <h2>What we collect</h2>
         <ul>
           <li><strong>Account:</strong> your email address and name, and a record of when you signed in.</li>
-          <li><strong>Freezme Crews:</strong> your first name, birth year, gender, WhatsApp number, the areas and plans you pick, your quiz answers, a friend&apos;s email if you give one, the Saturdays you ask for, whether you came, your &ldquo;see again&rdquo; picks, and any safety report you make or that is made about you.</li>
+          <li><strong>Freezme Crews:</strong> your first name, birth year, gender if you give it, WhatsApp number, the areas and plans you pick, your quiz answers, a friend&apos;s email if you give one, the Saturdays you ask for, whether you paid and came, whether you&apos;d like a crew reunion, and any safety report you make or that is made about you.</li>
           <li><strong>Bookings:</strong> what you booked, when, for how many guests, any notes you add, coupons or points used, and the amount paid.</li>
           <li><strong>Payments:</strong> the payment status and reference from our payment partner. We don&apos;t receive your full card or UPI details.</li>
           <li><strong>Plans:</strong> the requests you type into the planner and the plans we build from them, and the names, votes and notes you add to group plans.</li>
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
       <section>
         <h2>Why we use it</h2>
         <ul>
-          <li>To match crews: we group people by their answers, areas and age group using fixed rules (no AI), and a person checks every table before it is confirmed. Gender is used only to keep tables balanced, so that a woman is never the only woman at a table.</li>
+          <li>To put crews together: we group people by their answers, areas and age group using fixed rules (no AI), and a person checks every table before it is confirmed. Gender is optional and used for one safety rule only: a woman is never the only woman at a table.</li>
           <li>To send crew details (first names, the place and time) on WhatsApp and email, and to keep crews safe: checking age rules, following up on reports and pausing accounts that break the crew rules.</li>
           <li>A friend&apos;s email is used only to seat you together if they join too. We don&apos;t email them.</li>
           <li>To sign you in, hold seats, take payment, confirm your booking and send your booking code.</li>
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
           <li><strong>Your crew:</strong> your first name, and that you&apos;re coming. Never your phone number, email, birth year or quiz answers.</li>
           <li><strong>WhatsApp (Meta):</strong> your number and the messages we send you about your crew, when we contact you there.</li>
           <li><strong>The venue you booked:</strong> your name, booking code, guest count, slot and any notes, so they can honour the booking.</li>
-          <li><strong>Our payment partner, Dodo Payments:</strong> your name, email and the amount, to process the payment.</li>
+          <li><strong>Our payment partners:</strong> your name, email and the amount, to process a payment. Bookings paid at checkout go through Dodo Payments; crew seat payment links come from our payment gateway, which handles your card or UPI details.</li>
           <li><strong>Our email provider:</strong> your email address, to send sign-in codes, booking confirmations and emails you asked for.</li>
           <li><strong>Hosting and database providers</strong> that run the site on our behalf, and authorities where the law requires it.</li>
         </ul>

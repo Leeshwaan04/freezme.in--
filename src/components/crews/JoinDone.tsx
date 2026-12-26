@@ -5,6 +5,7 @@ import { QuizButton } from "@/components/crews/QuizButton";
 import { ShareInvite } from "@/components/crews/ShareInvite";
 import { TableOfSix } from "@/components/crews/TableOfSix";
 import { joinLabels, splitCrewTime } from "@/components/crews/format";
+import { CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 import type { CrewSeatView } from "@/lib/crews/types";
 
 export interface JoinDoneState {
@@ -68,9 +69,12 @@ export function JoinDone({ state, headingRef }: { state: JoinDoneState; headingR
         <h2 className="mt-12 font-serif-display text-3xl text-ink">What happens next</h2>
         <ol className="mt-4 border-t border-border-archival">
           {[
-            "We match crews of six from everyone\u2019s answers, and a person checks every table.",
+            ...(state.seat
+              ? [`We send you a secure payment link for your seat (${CREW_SEAT_PRICE_LABEL}). It\u2019s confirmed once paid.`]
+              : []),
+            "We put crews of six together from everyone\u2019s answers, and a person checks every table.",
             "A day before, your crew\u2019s first names and the place arrive on WhatsApp and email.",
-            "On the day, everyone pays the venue for their own order. Joining stays free.",
+            "On the day, everyone pays the venue for their own order.",
           ].map((line, i) => (
             <li key={line} className="grid grid-cols-[2.25rem_1fr] text-pretty border-b border-border-archival py-4 text-[16px] leading-relaxed text-ink">
               <span className="font-mono-data text-sm text-ink-muted">0{i + 1}</span>

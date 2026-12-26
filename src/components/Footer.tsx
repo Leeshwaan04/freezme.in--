@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { getLegalDetails } from "@/lib/legal";
 
 const COLUMNS = [
   {
@@ -8,6 +7,7 @@ const COLUMNS = [
       { href: "/#how-it-works", label: "How it works" },
       { href: "/#safety", label: "Safety" },
       { href: "/#faq", label: "FAQ" },
+      { href: "/pricing", label: "Pricing" },
       { href: "/join", label: "Join a crew" },
       { href: "/my-crew", label: "My crew" },
     ],
@@ -60,6 +60,9 @@ export function Footer() {
         <div className="mt-12 flex flex-col justify-between gap-3 border-t border-border-archival pt-6 text-xs text-ink-muted sm:flex-row sm:items-center">
           <p>© {new Date().getFullYear()} Freezme</p>
           <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-1.5">
+            <Link href="/about" className="underline-offset-4 transition hover:underline">
+              About us
+            </Link>
             <Link href="/terms" className="underline-offset-4 transition hover:underline">
               Terms
             </Link>
@@ -69,9 +72,9 @@ export function Footer() {
             <Link href="/refund-policy" className="underline-offset-4 transition hover:underline">
               Cancellation &amp; refunds
             </Link>
-            <a href={`mailto:${getLegalDetails().supportEmail}`} className="underline-offset-4 transition hover:underline">
-              Contact
-            </a>
+            <Link href="/contact" className="underline-offset-4 transition hover:underline">
+              Contact us
+            </Link>
           </nav>
         </div>
       </div>

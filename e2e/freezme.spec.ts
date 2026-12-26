@@ -125,7 +125,7 @@ test.describe("Cross-device rendering", () => {
       "/admin/crews",
       "/experiences/habitat-comedy-underground",
       "/mumbai",
-      "/mumbai/date-night",
+      "/mumbai/fun-with-friends",
       "/itineraries",
       "/itineraries/saturday-bandra-date-night-under-5000",
       "/plans",
@@ -133,6 +133,9 @@ test.describe("Cross-device rendering", () => {
       "/bookings",
       "/business",
       "/admin",
+      "/pricing",
+      "/about",
+      "/contact",
       "/terms",
       "/privacy",
       "/refund-policy",
@@ -165,11 +168,24 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
   test("no demo, sandbox, refund or third-party-comparison claims anywhere on the public site", async ({ page, request }) => {
     const banned = /demo|sandbox|\bpersona\b|Aarav|Rhea|instant refund|request refund|refund(ed)? (to|within)|free cancellation|cancel(lation)? (up to|until)|BookMyShow|simulat|illustrative|founder cohort/i;
 
-    for (const route of ["/", "/join", "/explore", "/my-crew", "/mumbai", "/mumbai/date-night", "/itineraries", "/plans", "/passport", "/bookings", "/business", "/admin", "/experiences/habitat-comedy-underground"]) {
+    // Freezme is group outings, not dating: payment providers read the site, so no dating cues anywhere
+    const datingCues = /date[ -]night|\bdate (ideas|plans?)\b|couples?\b|romantic|singles\b|soulmate|introduce you both|picked you too|match(es|ed)? (you|to you)/i;
+
+    // The policy pages may name the booking sites we link to, so they get the dating check only
+    for (const route of ["/terms", "/privacy", "/refund-policy"]) {
       await page.goto(route, { waitUntil: "networkidle" });
       const text = await page.locator("body").innerText();
-      const hit = text.match(banned);
-      expect(hit ? `${route}: "${hit[0]}" near "${text.slice(Math.max(0, hit.index! - 40), hit.index! + 60).replace(/\s+/g, " ")}"` : null).toBeNull();
+      const hit = text.match(datingCues);
+      expect(hit ? `${route}: "${hit[0]}"` : null).toBeNull();
+    }
+
+    for (const route of ["/", "/join", "/explore", "/my-crew", "/pricing", "/about", "/contact", "/mumbai", "/mumbai/fun-with-friends", "/itineraries", "/itineraries/saturday-bandra-date-night-under-5000", "/plans", "/passport", "/bookings", "/business", "/admin", "/experiences/habitat-comedy-underground"]) {
+      await page.goto(route, { waitUntil: "networkidle" });
+      const text = await page.locator("body").innerText();
+      for (const pattern of [banned, datingCues]) {
+        const hit = text.match(pattern);
+        expect(hit ? `${route}: "${hit[0]}" near "${text.slice(Math.max(0, hit.index! - 40), hit.index! + 60).replace(/\s+/g, " ")}"` : null).toBeNull();
+      }
     }
 
     // The sign-in dialog offers email codes only: no demo personas, no passwords
@@ -182,7 +198,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await page.keyboard.press("Escape");
 
     // Removed pages redirect instead of 404ing; removed APIs are gone
-    for (const [from, to] of [["/compare-fees", "/mumbai"], ["/architecture", "/"], ["/experiences", "/mumbai"]] as const) {
+    for (const [from, to] of [["/compare-fees", "/mumbai"], ["/architecture", "/"], ["/experiences", "/mumbai"], ["/mumbai/date-night", "/mumbai"], ["/mumbai/bandra-date-night", "/mumbai/bandra-west"], ["/mumbai/mumbai-couples-under-5000", "/mumbai/under-2000"]] as const) {
       const res = await request.get(from, { maxRedirects: 0 });
       expect(res.status()).toBe(308);
       expect(res.headers()["location"]).toContain(to);
@@ -733,8 +749,8 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await expect(page.getByLabel("Total budget in INR")).toHaveValue(String(built.budgetInr));
 
     await page.goto("/mumbai", { waitUntil: "networkidle" });
-    await page.locator('a[href="/mumbai/date-night"]').first().click();
-    await expect(page).toHaveURL(/\/mumbai\/date-night$/);
+    await page.locator('a[href="/mumbai/comedy-shows-mumbai"]').first().click();
+    await expect(page).toHaveURL(/\/mumbai\/comedy-shows-mumbai$/);
     const listing = page.locator('main a[href^="/experiences/"]').first();
     const href = (await listing.getAttribute("href"))!;
     await listing.click();
@@ -863,10 +879,12 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
   test("terms, privacy and refund policy pages are linked from every page and say what a buyer needs", async ({ page, request }) => {
     const guards = attachRuntimeGuards(page);
     await page.goto("/", { waitUntil: "networkidle" });
-    const policies = page.getByRole("navigation", { name: "Policies" });
+    const policies = page.getByRole("navigation", { name: "Policies", exact: true });
     for (const [link, path, heading] of [
       ["Terms", "/terms", "Terms of use"],
       ["Privacy", "/privacy", "Privacy policy"],
+      ["About us", "/about", "About Freezme"],
+      ["Contact us", "/contact", "Contact us"],
       ["Cancellation & refunds", "/refund-policy", "Cancellation & refund policy"],
     ] as const) {
       await policies.getByRole("link", { name: link, exact: true }).click();
@@ -876,7 +894,13 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
       expect((await request.get(path)).status()).toBe(200);
     }
     await expect(page.getByText(/final sale/i).first()).toBeVisible();
-    await expect(policies.getByRole("link", { name: "Contact" })).toHaveAttribute("href", /^mailto:\S+@\S+/);
+    await expect(policies.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", "/contact");
+    // Pricing is one click from every page, and states the seat price with taxes
+    await page.getByRole("contentinfo").getByRole("link", { name: "Pricing", exact: true }).click();
+    await expect(page).toHaveURL(/\/pricing$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Pricing" })).toBeVisible();
+    await expect(page.getByRole("main").getByText("₹1,499").first()).toBeVisible();
+    await expect(page.getByRole("main").getByText(/all taxes included/i).first()).toBeVisible();
     guards.assertClean();
   });
 
@@ -903,7 +927,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
       "/join",
       "/explore",
       "/mumbai",
-      "/mumbai/date-night",
+      "/mumbai/fun-with-friends",
       "/itineraries",
       "/itineraries/saturday-bandra-date-night-under-5000",
       "/plans",
@@ -942,8 +966,11 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     expect(robotsTxt).toContain("Disallow: /*?prompt=");
 
     const sitemapXml = await sitemapRes.text();
-    for (const path of ["/join", "/explore", "/mumbai", "/itineraries", "/itineraries/saturday-bandra-date-night-under-5000", "/experiences/habitat-comedy-underground", "/mumbai/date-night", "/mumbai/bandra-date-night", "/mumbai/under-1000", "/terms", "/privacy", "/refund-policy"]) {
+    for (const path of ["/join", "/pricing", "/about", "/contact", "/explore", "/mumbai", "/itineraries", "/itineraries/saturday-bandra-date-night-under-5000", "/experiences/habitat-comedy-underground", "/mumbai/fun-with-friends", "/mumbai/bandra-west", "/mumbai/under-1000", "/terms", "/privacy", "/refund-policy"]) {
       expect(sitemapXml).toContain(path);
+    }
+    for (const retired of ["/mumbai/date-night", "/mumbai/bandra-date-night", "/mumbai/mumbai-couples-under-5000"]) {
+      expect(sitemapXml).not.toContain(retired);
     }
     expect(sitemapXml).not.toContain("/compare-fees");
     expect(sitemapXml).not.toContain("/architecture");
@@ -969,27 +996,32 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     expect(expOg.headers()["content-type"]).toContain("image/png");
 
     await page.goto("/itineraries/saturday-bandra-date-night-under-5000", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { level: 1, name: /Saturday Date Plan/i })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Coffee, Comedy & Rooftop Drinks/i })).toBeVisible();
     const itinOg = await request.get("/itineraries/saturday-bandra-date-night-under-5000/opengraph-image");
     expect(itinOg.status()).toBe(200);
 
-    await page.goto("/mumbai/date-night", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: /Best Date Night Experiences/i })).toBeVisible();
+    await page.goto("/mumbai/fun-with-friends", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     guards.assertClean();
   });
 
-  test("home: one promise, one button, free, and old planner links still reach the planner", async ({ page, request }) => {
+  test("home: one promise, one button, one seat price, and old planner links still reach the planner", async ({ page, request }) => {
     const guards = attachRuntimeGuards(page);
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Meet five new people this Saturday\./);
     const quiz = page.getByRole("main").getByRole("link", { name: /Take the 2-minute quiz/ }).first();
     await expect(quiz).toHaveAttribute("href", "/join");
-    await expect(page.getByRole("main").getByText(/^Free\.?$/).first()).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: /₹1,499/ })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "Pricing and refunds" })).toHaveAttribute("href", "/pricing");
     await expect(page.locator("#how-it-works")).toBeVisible();
     await expect(page.locator("#safety")).toBeVisible();
     await expect(page.locator("#faq details").first()).toBeVisible();
-    // Joining never costs money: no rupee price on the crews page
-    expect(await page.getByRole("main").innerText()).not.toMatch(/₹\s?\d/);
+    // One price, stated the same way everywhere on the page
+    const prices = (await page.getByRole("main").innerText()).match(/₹\s?[\d,]+/g) ?? [];
+    expect(prices.length).toBeGreaterThan(0);
+    expect(new Set(prices)).toEqual(new Set(["₹1,499"]));
+    // Reunions are for the whole crew, never pairs
+    await expect(page.locator("#how-it-works")).toContainText("Meet again as a crew");
 
     const old = await request.get("/?prompt=comedy%20in%20Khar", { maxRedirects: 0 });
     expect([307, 308]).toContain(old.status());
@@ -1031,7 +1063,8 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
 
     await page.getByLabel("First name").fill("Meera");
     await page.getByLabel("Year you were born").fill(String(new Date().getFullYear() - 29));
-    await page.getByText("Woman", { exact: true }).click();
+    // Gender is optional: skip it
+    await expect(page.getByText("(optional)").first()).toBeVisible();
     await page.getByLabel("WhatsApp number").fill("98765 43210");
     await next();
     await expect(page.getByText(/Please confirm you.re 18\+/)).toBeVisible();
@@ -1063,7 +1096,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     guards.assertClean();
   });
 
-  test("crews API: free, signed-in only, validated, age rules and capacity enforced, roster for admins only", async ({ browser, baseURL }) => {
+  test("crews API: signed-in only, validated, age rules and capacity enforced, roster for admins only", async ({ browser, baseURL }) => {
     const ctx = async () => (await browser.newContext({ baseURL })).request;
 
     const anon = await ctx();
@@ -1118,7 +1151,8 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     }
 
     // A 22-year-old can't take a 25+ seat, but can join the coffee crew; asking twice keeps one seat
-    const youngPayload = crewPayload({ firstName: "Kabir", gender: "man", birthYear: new Date().getFullYear() - 22 });
+    // Gender is optional: Kabir leaves it out
+    const youngPayload = crewPayload({ firstName: "Kabir", gender: undefined, birthYear: new Date().getFullYear() - 22 });
     const refused = await young.post("/api/crews/join", { data: { ...youngPayload, slotId: rooftop } });
     expect(refused.status()).toBe(409);
     expect(((await refused.json()) as { code: string }).code).toBe("AGE_RULE");

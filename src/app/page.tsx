@@ -6,6 +6,7 @@ import { ArrowRight, BadgeCheck, Flag, MapPin, PhoneOff, Plus, ShieldCheck, User
 import { QuizButton } from "@/components/crews/QuizButton";
 import { TableOfSix } from "@/components/crews/TableOfSix";
 import { splitCrewTime } from "@/components/crews/format";
+import { CREW_REFUND_CUTOFF_HOURS, CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 import { CREW_FORMATS } from "@/lib/crews/quiz";
 import { listOpenSlots } from "@/lib/crews/server";
 import type { CrewSlotView } from "@/lib/crews/types";
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-/** Notes beside the hero table: the kind of answers a crew is matched on. */
+/** Notes beside the hero table: the kind of answers a crew is put together on. */
 const HERO_LABELS = ["you", "listens first", "talks films", "dry humour", "Hinglish", "plans ahead"] as const;
 
 const FORMAT_IMAGES: Record<string, string> = {
@@ -25,7 +26,7 @@ const FORMAT_IMAGES: Record<string, string> = {
   comedy: "/images/experiences/comedy-club.png",
   karting: "/images/experiences/karting-arena.png",
   film: "/images/experiences/cinema-lounge.png",
-  rooftop: "/images/experiences/rooftop-date.png",
+  rooftop: "/images/experiences/rooftop-evening.png",
 };
 
 const STEPS = [
@@ -42,8 +43,8 @@ const STEPS = [
     body: "You and five others at a café, a show, a track or a film. First names and the place arrive a day before.",
   },
   {
-    title: "Keep the ones you click with",
-    body: "After the Saturday, tell us privately who you\u2019d see again. If they picked you too, we\u2019ll introduce you both.",
+    title: "Meet again as a crew",
+    body: "After the Saturday, tell us privately if you\u2019d like a reunion. If most of your crew says yes, we set up another Saturday for the whole group.",
   },
 ];
 
@@ -63,10 +64,10 @@ const SAFETY = [
 const FAQ = [
   {
     q: "Is this a dating app?",
-    a: "No. Crews are groups of six who meet for friendship. Nobody is paired off.",
+    a: "No. Freezme organises group outings for making friends. Every crew is a group of six, we never pair people off, and there are no profiles, photos or private chats.",
   },
   {
-    q: "How are crews matched?",
+    q: "How are crews put together?",
     a: "From your quiz answers \u2014 your energy, interests, language and age group \u2014 using fixed rules. Then a person checks every table before it\u2019s confirmed. There\u2019s no AI involved.",
   },
   {
@@ -79,11 +80,15 @@ const FAQ = [
   },
   {
     q: "What does it cost?",
-    a: "Nothing to join. At the venue, you pay for what you order \u2014 your coffee, your show ticket, your laps \u2014 straight to the café, theatre or track.",
+    a: `${CREW_SEAT_PRICE_LABEL} a seat, including all taxes. The quiz and the invite list are free. At the venue, you pay for what you order \u2014 your coffee, your show ticket, your laps \u2014 straight to the caf\u00e9, theatre or track.`,
   },
   {
-    q: "How does Freezme make money?",
-    a: "Not from your seat. Freezme doesn\u2019t take payments for crews at all; we plan to earn from venues that want to host crews.",
+    q: "When do I pay?",
+    a: "After you ask for a seat, we send you a secure payment link. Your seat is confirmed once it\u2019s paid.",
+  },
+  {
+    q: "Can I get a refund?",
+    a: `Yes, in full, if we can\u2019t place you in a crew, if we cancel or move the Saturday, or if you cancel at least ${CREW_REFUND_CUTOFF_HOURS} hours before it starts. After that, the seat can\u2019t be refunded.`,
   },
   {
     q: "Where do crews meet?",
@@ -140,8 +145,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               className="crew-rise mt-7 max-w-xl text-lg leading-relaxed text-ink-muted sm:text-xl"
               style={{ animationDelay: "120ms" }}
             >
-              Take a 2-minute quiz. We match you with five people you&rsquo;ll get along with and plan the
-              afternoon &mdash; a café, a show, a game, a film.
+              Take a 2-minute quiz. We put you in a group of six people you&rsquo;ll get along with and plan
+              the afternoon &mdash; a café, a show, a game, a film.
             </p>
             <div
               className="crew-rise mt-9 flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7"
@@ -160,8 +165,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               style={{ animationDelay: "300ms" }}
             >
               {[
-                "Free to join",
-                "You pay the venue only for what you order",
+                `${CREW_SEAT_PRICE_LABEL} a seat \u00b7 the quiz is free`,
+                "At the venue, you pay only for what you order",
                 "Public places \u00b7 everyone confirms their email",
               ].map((item) => (
                 <li key={item} className="flex items-start gap-2.5">
@@ -179,7 +184,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               stagger={{ startMs: 450, stepMs: 230 }}
               idle
               className="mx-auto hidden w-full max-w-[620px] sm:block lg:max-w-none lg:translate-x-4"
-              title="A round table with six seats. One of them is yours; five people matched to you fill the others."
+              title="A round table with six seats. One of them is yours; five other people in your crew fill the others."
             />
             <TableOfSix
               filled={6}
@@ -187,7 +192,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               stagger={{ startMs: 450, stepMs: 230 }}
               idle
               className="mx-auto block w-full max-w-[320px] sm:hidden"
-              title="A round table with six seats. One of them is yours; five people matched to you fill the others."
+              title="A round table with six seats. One of them is yours; five other people in your crew fill the others."
             />
           </div>
         </div>
@@ -350,15 +355,31 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <p className="font-mono-data text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">What it costs</p>
             <h2
               id="cost-heading"
-              className="mt-2 font-serif-display text-[8rem] leading-[0.82] tracking-[-0.02em] text-ink sm:text-[11rem] lg:text-[13.5rem]"
+              className="mt-2 font-serif-display text-[5.25rem] leading-[0.86] tracking-[-0.02em] text-ink sm:text-[8.5rem] lg:text-[10.5rem]"
             >
-              Free.
+              {CREW_SEAT_PRICE_LABEL}
+              <span className="sr-only"> a seat</span>
             </h2>
+            <p className="mt-3 font-mono-data text-xs uppercase tracking-[0.16em] text-ink-muted" aria-hidden="true">
+              A seat &middot; all taxes included
+            </p>
           </div>
           <div className="max-w-md space-y-3 text-lg leading-relaxed lg:col-span-5 lg:pb-6">
-            <p className="text-ink">No membership, and no ticket fee from Freezme.</p>
+            <p className="text-ink">
+              It covers organising your Saturday: your crew of six, the reservation, and a person checking every table.
+              The quiz and the invite list are free.
+            </p>
             <p className="text-ink-muted">
-              At the venue, you pay for what you order &mdash; your coffee, your show ticket, your laps.
+              At the venue, you pay for what you order &mdash; your coffee, your show ticket, your laps. Full refund if we
+              can&rsquo;t place you, or if you cancel at least {CREW_REFUND_CUTOFF_HOURS} hours before.
+            </p>
+            <p>
+              <Link
+                href="/pricing"
+                className="text-base font-semibold text-ink underline decoration-ink-muted underline-offset-4 hover:decoration-ink"
+              >
+                Pricing and refunds
+              </Link>
             </p>
           </div>
         </div>

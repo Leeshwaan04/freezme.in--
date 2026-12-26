@@ -43,10 +43,10 @@ import {
 const MOOD_CARDS = [
   {
     id: "date-night",
-    label: "Date night",
-    tagline: "Candlelit rooftops, indie jazz & heritage coffee",
-    image: "/images/experiences/rooftop-date.png",
-    samplePrompt: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
+    label: "Evening out",
+    tagline: "Rooftops, live jazz & heritage coffee",
+    image: "/images/experiences/rooftop-evening.png",
+    samplePrompt: "Saturday evening out in Mumbai for two, budget ₹5,000",
   },
   {
     id: "fun-with-friends",
@@ -81,7 +81,7 @@ const PROMPT_CHIPS: Array<{
   mood?: string;
 }> = [
   {
-    text: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
+    text: "Saturday evening out in Mumbai for two, budget ₹5,000",
     partySize: 2,
     budgetInr: 5000,
     mood: "date-night",
@@ -158,7 +158,7 @@ export function HomeExperienceOS({
 
   // Planner state
   const [prompt, setPrompt] = useState(
-    initialPrompt || "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000"
+    initialPrompt || "Saturday evening out in Mumbai for two, budget ₹5,000"
   );
   const [partySize, setPartySize] = useState(2);
   const [budgetInr, setBudgetInr] = useState(5000);

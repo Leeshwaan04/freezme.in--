@@ -41,6 +41,10 @@ const nextConfig: NextConfig = {
       { source: "/compare-fees", destination: "/mumbai", permanent: true },
       { source: "/architecture", destination: "/", permanent: true },
       { source: "/experiences", destination: "/mumbai", permanent: true },
+      // Date-night and couples guides were retired: Freezme is for group outings.
+      { source: "/mumbai/date-night", destination: "/mumbai", permanent: true },
+      { source: "/mumbai/bandra-date-night", destination: "/mumbai/bandra-west", permanent: true },
+      { source: "/mumbai/mumbai-couples-under-5000", destination: "/mumbai/under-2000", permanent: true },
     ];
   },
   async headers() {

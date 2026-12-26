@@ -15,7 +15,7 @@ function getSiteUrl(): string {
 export const metadata: Metadata = {
   title: "Curated Mumbai Weekend Itineraries (2026) — Ready-Made Outing Plans",
   description:
-    "Browse timed 2–3 stop Mumbai weekend itineraries for date nights, group outings, and chill Sundays with exact per-person budgets and bookable venues.",
+    "Browse timed 2–3 stop Mumbai weekend itineraries for evenings out, group outings, and chill Sundays with exact per-person budgets and bookable venues.",
   alternates: {
     canonical: `${getSiteUrl()}/itineraries`,
   },
@@ -62,7 +62,7 @@ export default async function MumbaiItinerariesDirectoryPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {itineraries.map((plan) => {
-          const leadImg = plan.stops[0]?.experience.imageUrl || "/images/experiences/rooftop-date.png";
+          const leadImg = plan.stops[0]?.experience.imageUrl || "/images/experiences/rooftop-evening.png";
           return (
             <article
               key={plan.id}

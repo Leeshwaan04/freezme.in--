@@ -18,6 +18,7 @@ import {
   storeDraft,
   type JoinDraft,
 } from "@/components/crews/joinDraft";
+import { CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 import { CREW_AREAS, CREW_FORMATS, CREW_QUESTIONS, labelFor } from "@/lib/crews/quiz";
 import { crewJoinSchema } from "@/lib/crews/schema";
 import type { CrewErrorResponse, CrewJoinResponse, CrewSlotsResponse } from "@/lib/crews/types";
@@ -41,7 +42,7 @@ const HEADINGS: Record<string, string> = {
 const HINTS: Record<string, string> = {
   areas: "Pick as many as you like. Each crew meets in one area.",
   formats: "Pick as many as you like. At the venue, everyone pays for their own order.",
-  slot: "Sign-ups close two days before each Saturday, so we can match the tables.",
+  slot: `A seat is ${CREW_SEAT_PRICE_LABEL}, paid by a secure link after you ask. Sign-ups close two days before each Saturday, so we can put the tables together.`,
   about: "This is all we need to seat you at the right table.",
   email: "One last step, so your crew details reach you.",
 };
@@ -68,7 +69,7 @@ function payloadOf(d: JoinDraft) {
     slotId: d.slotChosen ? d.slotId : null,
     firstName: d.firstName,
     birthYear: /^\d{4}$/.test(d.birthYear) ? Number(d.birthYear) : Number.NaN,
-    gender: d.gender,
+    gender: d.gender || "unsaid",
     phone: d.phone,
     friendEmail: d.friendEmail.trim(),
     acceptRules: d.acceptRules,
@@ -102,7 +103,6 @@ function firstProblem(d: JoinDraft): Problem | null {
 
   const found: Partial<Record<AboutField, string>> = {};
   if (!/^\d{4}$/.test(d.birthYear)) found.birthYear = "Please enter the year you were born, like 1998.";
-  if (!d.gender) found.gender = "Please choose one, or \u201cPrefer not to say\u201d.";
   const parsed = crewJoinSchema.safeParse(payloadOf(d));
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {

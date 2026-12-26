@@ -9,6 +9,9 @@ export default function robots(): MetadataRoute.Robots {
         allow: [
           "/",
           "/join",
+          "/pricing",
+          "/about",
+          "/contact",
           "/explore",
           "/experiences/",
           "/mumbai",

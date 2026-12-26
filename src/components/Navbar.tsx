@@ -10,6 +10,7 @@ const CREW_LINKS = [
   { href: "/#how-it-works", label: "How it works" },
   { href: "/#safety", label: "Safety" },
   { href: "/#faq", label: "FAQ" },
+  { href: "/pricing", label: "Pricing" },
 ];
 
 function Wordmark() {

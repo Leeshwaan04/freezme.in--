@@ -20,6 +20,7 @@ import { externalListingsFor, PLATFORM_NAMES } from "@/lib/partners/external-lis
 import { ExperienceDetailClient } from "@/components/ExperienceDetailClient";
 import { ShareActions } from "@/components/ShareActions";
 import { LeadMagnetStrip } from "@/components/LeadMagnetStrip";
+import { moodTagLabel } from "@/lib/mood-labels";
 
 export const dynamic = "force-dynamic";
 
@@ -449,7 +450,7 @@ export default async function ExperienceCanonicalPage({
                       key={tag}
                       className="rounded-full border border-[#E5DDD0] px-2.5 py-0.5 font-mono-data text-[11px] text-[#5A544C]"
                     >
-                      #{tag}
+                      #{moodTagLabel(tag)}
                     </span>
                   ))}
                 </div>

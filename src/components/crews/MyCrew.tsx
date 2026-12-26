@@ -8,12 +8,13 @@ import { QuizButton } from "@/components/crews/QuizButton";
 import { ShareInvite } from "@/components/crews/ShareInvite";
 import { TableOfSix } from "@/components/crews/TableOfSix";
 import { joinLabels, splitCrewTime } from "@/components/crews/format";
+import { CREW_REFUND_CUTOFF_HOURS, CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 import { CREW_AREAS, CREW_FORMATS, labelFor } from "@/lib/crews/quiz";
 import type { CrewMeResponse, CrewSeatStatusView, CrewSeatView } from "@/lib/crews/types";
 
 const STATUS: Record<CrewSeatStatusView, { label: string; dot: string; text: string }> = {
   REQUESTED: {
-    label: "Seat asked for \u2014 your crew is confirmed a day before",
+    label: "Seat asked for \u2014 we\u2019ll send a payment link; your seat is confirmed once it\u2019s paid",
     dot: "bg-saffron",
     text: "text-ink",
   },
@@ -140,6 +141,10 @@ function SeatRow({
               <p className="text-[15px] leading-relaxed text-ink">
                 Free your seat on {day} so someone else can have it?
               </p>
+              <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                If you&rsquo;ve paid and it&rsquo;s at least {CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, we refund
+                your {CREW_SEAT_PRICE_LABEL} in full. Closer to the day, the seat can&rsquo;t be refunded.
+              </p>
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
@@ -262,7 +267,7 @@ function CrewView({ firstNameFallback }: { firstNameFallback: string }) {
           <div className="lg:col-span-7">
             <h1 className="font-serif-display text-5xl leading-none text-ink sm:text-6xl">Hello, {firstNameFallback}.</h1>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-muted">
-              You haven&rsquo;t taken the quiz yet. It takes two minutes; then we match you with five people for a
+              You haven&rsquo;t taken the quiz yet. It takes two minutes; then we put you in a group of six for a
               Saturday in Mumbai.
             </p>
             <QuizButton size="lg" className="mt-8 w-full sm:w-auto" />

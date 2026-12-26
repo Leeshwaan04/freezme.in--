@@ -30,37 +30,6 @@ export interface MumbaiGuideDefinition {
 export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   // === INTENT & OCCASIONS ===
   {
-    slug: "date-night",
-    group: "Occasion",
-    h1: "Best Date Night Experiences & Rooftop Plans in Mumbai",
-    metaTitle: "Best Date Night Ideas & Rooftop Plans in Mumbai",
-    metaDescription:
-      "Discover candlelit Worli rooftops, Bandra craft coffee tastings, underground comedy rooms, and vinyl listening bars curated into one bookable Mumbai date plan.",
-    eyebrow: "Mumbai Guide · Couples & Evenings",
-    intro:
-      "Skip restaurant-blog guesswork. Pair Bandra single-estate coffee, prime Khar comedy, and Arabian Sea rooftop dining into one timed evening under your budget.",
-    conciergePrompt: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
-    keywords: [
-      "date night mumbai",
-      "romantic rooftop dining mumbai",
-      "couple activities mumbai",
-      "bandra date ideas",
-    ],
-    discoverFilter: { mood: "date-night", partySize: 2 },
-    faqs: [
-      {
-        question: "How much does a complete Mumbai date night cost on Freezme?",
-        answer:
-          "Date night experiences in Bandra, Worli, and Kala Ghoda typically range from ₹450/person for specialty coffee flights to ₹1,850/person for skyline rooftop dining. Most 3-stop plans fit cleanly inside ₹3,500–₹5,000 for two.",
-      },
-      {
-        question: "Do I see the full price before I book?",
-        answer:
-          "Yes. Every Mumbai experience page shows its current bookable slots with per-person prices that already include all fees, so you can pick a time and book in one place.",
-      },
-    ],
-  },
-  {
     slug: "fun-with-friends",
     group: "Occasion",
     h1: "Fun Things to Do With Friends in Mumbai This Weekend",
@@ -242,7 +211,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     keywords: [
       "indoor activities in mumbai",
       "monsoon things to do mumbai",
-      "rainy day date ideas mumbai",
+      "rainy day plans mumbai",
     ],
     discoverFilter: { q: "comedy cinema pottery escape bowling" },
     faqs: [
@@ -333,7 +302,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     discoverFilter: { neighborhood: "Juhu" },
     faqs: [
       {
-        question: "Is Juhu good for quiet date nights?",
+        question: "Is Juhu good for a quiet evening out?",
         answer:
           "Yes—Juhu and neighboring Santacruz specialize in low-decibel botanical wellness studios, vinyl jazz rooms, and coastal evening spots.",
       },
@@ -384,7 +353,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   {
     slug: "worli",
     group: "Neighborhood",
-    h1: "Sea-Facing Rooftops & Upscale Date Plans in Worli",
+    h1: "Sea-Facing Rooftops & Upscale Evenings in Worli",
     metaTitle: "Best Rooftop Dining & Sunset Spots in Worli, Mumbai",
     metaDescription:
       "Reserve Arabian Sea skyline tables, sunset cocktails, and adjacent Lower Parel activities in Worli, Mumbai.",
@@ -392,7 +361,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     intro:
       "Dramatic Bandra-Worli Sea Link views, elevated twilight supper reservations, and instant adjacency to Lower Parel's entertainment mill zone.",
     conciergePrompt: "Sunset rooftop supper in Worli for 2 under ₹5,000",
-    keywords: ["worli rooftop dining", "places to visit in worli", "romantic restaurants worli"],
+    keywords: ["worli rooftop dining", "places to visit in worli", "worli restaurants with a view"],
     discoverFilter: { neighborhood: "Worli" },
     faqs: [
       {
@@ -419,7 +388,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
       {
         question: "Are Kala Ghoda pottery workshops beginner-friendly?",
         answer:
-          "Yes—all materials, wheel coaching, and kiln finishing notes are included for first-timers and couples.",
+          "Yes—all materials, wheel coaching, and kiln finishing notes are included for first-timers.",
       },
     ],
   },
@@ -438,7 +407,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     conciergePrompt: "Find something exciting in Mumbai under ₹2,000 this Saturday",
     keywords: [
       "things to do in mumbai under 2000",
-      "affordable date ideas mumbai",
+      "affordable things to do mumbai",
       "budget weekend plans mumbai",
     ],
     discoverFilter: { maxBudgetInr: 2000, partySize: 1 },
@@ -528,7 +497,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     intro:
       "Occasion-led Mumbai food & drink experiences—never just generic restaurant listings, always bookable with surrounding pre/post-dinner ideas.",
     conciergePrompt: "Craft coffee tasting and rooftop dinner in Mumbai for 2 under ₹5,000",
-    keywords: ["rooftop restaurants in mumbai", "specialty coffee bandra", "date dining worli"],
+    keywords: ["rooftop restaurants in mumbai", "specialty coffee bandra", "sea view dining worli"],
     discoverFilter: { category: "DINING" },
     faqs: [
       {
@@ -570,7 +539,7 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
     intro:
       "Upgrade Friday movie night beyond static seat maps—chain nearby dessert or late-night bites into one plan.",
     conciergePrompt: "Luxury movie night and dessert near Bandra for 2 under ₹4,000",
-    keywords: ["luxury cinema mumbai", "maison inox bkc tickets", "movie date ideas bandra"],
+    keywords: ["luxury cinema mumbai", "maison inox bkc tickets", "movie night bandra"],
     discoverFilter: { category: "MOVIES" },
     faqs: [
       {
@@ -603,27 +572,6 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
   },
 
   // === COMBINATORIAL HUB x INTENT LANDERS ===
-  {
-    slug: "bandra-date-night",
-    group: "Occasion",
-    h1: "Best Date Night Ideas in Bandra West & Khar (2026)",
-    metaTitle: "Date Night Ideas in Bandra West & Khar, Mumbai",
-    metaDescription:
-      "Plan a Bandra date night pairing single-origin Pali Hill coffee tastings, underground Khar comedy, and boutique luxury screens under your budget.",
-    eyebrow: "Bandra Couple Guide · Date Night",
-    intro:
-      "Keep travel time under 10 minutes: Pali Hill cafes, Khar comedy rooms, Carter Road courts, and BKC boutique cinemas combined cleanly.",
-    conciergePrompt: "Romantic date night in Bandra West for 2 under ₹4,500",
-    keywords: ["bandra date night ideas", "couple cafes bandra west", "romantic evening khar"],
-    discoverFilter: { neighborhood: "Bandra West", mood: "date-night", partySize: 2 },
-    faqs: [
-      {
-        question: "What is an ideal Bandra date itinerary under ₹4,500?",
-        answer:
-          "Pair an afternoon craft coffee tasting in Pali Hill with an evening Khar stand-up showcase and late dessert along Bandra West.",
-      },
-    ],
-  },
   {
     slug: "bandra-comedy",
     group: "Category & Budget",
@@ -684,27 +632,6 @@ export const MUMBAI_GUIDES: MumbaiGuideDefinition[] = [
         question: "Can solo travelers join Colaba sea kayaking?",
         answer:
           "Yes—our Sunday Sunrise Sea Kayak & Irani Chai Open Table lets solo attendees reserve a single ₹1,000 seat safely at Apollo Bunder.",
-      },
-    ],
-  },
-  {
-    slug: "mumbai-couples-under-5000",
-    group: "Category & Budget",
-    h1: "Best Couple Date Plans in Mumbai Under ₹5,000 Total",
-    metaTitle: "Complete Mumbai Couple Date Ideas Under ₹5,000",
-    metaDescription:
-      "Curated multi-stop Mumbai date experiences under ₹2,500 per person—rooftop dining, vinyl jazz, boutique cinema, pottery, and specialty coffee.",
-    eyebrow: "Mumbai Couple Value · Under ₹5,000 for Two",
-    intro:
-      "Every experience below fits comfortably inside ₹2,500/person—letting couples bundle two or three stops within ₹5,000 total.",
-    conciergePrompt: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
-    keywords: ["date ideas mumbai under 5000", "couple outing mumbai budget", "affordable date mumbai"],
-    discoverFilter: { mood: "date-night", maxBudgetInr: 5000, partySize: 2 },
-    faqs: [
-      {
-        question: "Can I use coupon FREEZME200 on couple date bookings?",
-        answer:
-          "Yes—apply coupon code FREEZME200 at checkout for ₹200 off eligible bookings ₹999+.",
       },
     ],
   },

@@ -15,7 +15,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { formatInr, type PassportResponse } from "@/lib/client-types";
 
 const MOOD_OPTIONS = [
-  { id: "date-night", label: "Date night" },
+  { id: "date-night", label: "Evening out" },
   { id: "fun-with-friends", label: "Fun with friends" },
   { id: "relax-unwind", label: "Relax & unwind" },
   { id: "adventure", label: "Adventure" },

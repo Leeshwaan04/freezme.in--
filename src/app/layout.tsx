@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     template: "%s | Freezme Mumbai",
   },
   description:
-    "Take a 2-minute quiz and Freezme matches you with five people you'll get along with for a Saturday in Mumbai: a café, a comedy show, go-karting or a film. Free to join. At the venue, everyone pays for what they order.",
+    "Take a 2-minute quiz and Freezme puts you in a group of six people you'll get along with for a Saturday in Mumbai: a café, a comedy show, go-karting or a film. ₹1,499 a seat; at the venue, everyone pays for what they order.",
   keywords: [
     "make friends in mumbai",
     "meet new people mumbai",
@@ -69,10 +69,10 @@ export const metadata: Metadata = {
     siteName: "Freezme",
     title: "Meet five new people this Saturday — Freezme Crews, Mumbai",
     description:
-      "A 2-minute quiz, a crew of six, a real Saturday plan in Mumbai. Free to join; at the venue, everyone pays for their own order.",
+      "A 2-minute quiz, a crew of six, a real Saturday plan in Mumbai. At the venue, everyone pays for their own order.",
     images: [
       {
-        url: "/images/experiences/rooftop-date.png",
+        url: "/images/experiences/comedy-club.png",
         width: 1200,
         height: 900,
         alt: "Freezme Crews — six people, one Saturday in Mumbai",
@@ -83,8 +83,8 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Meet five new people this Saturday — Freezme Crews",
     description:
-      "Take a 2-minute quiz and we'll match you with five people for a Saturday in Mumbai. Free to join.",
-    images: ["/images/experiences/rooftop-date.png"],
+      "Take a 2-minute quiz and we'll put you in a group of six for a Saturday in Mumbai.",
+    images: ["/images/experiences/comedy-club.png"],
   },
   appleWebApp: {
     capable: true,
@@ -107,7 +107,7 @@ export default function RootLayout({
     name: "Freezme",
     url: siteUrl,
     description:
-      "Freezme Crews: six people, matched by a short quiz, spend a Saturday in Mumbai together.",
+      "Freezme Crews: small-group outings in Mumbai. Six people, grouped by a short quiz, spend a Saturday together.",
     potentialAction: {
       "@type": "SearchAction",
       target: `${siteUrl}/explore?q={search_term_string}`,

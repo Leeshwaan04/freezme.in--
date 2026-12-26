@@ -75,7 +75,8 @@ export const crewJoinSchema = z
       .int()
       .refine((y) => ageReachedInYear(y) >= CREW_MIN_AGE, { message: "Crews are for people aged 18 and over." })
       .refine((y) => ageReachedInYear(y) <= CREW_MAX_AGE, { message: "Please check your birth year." }),
-    gender: z.enum(ids(CREW_GENDERS) as [string, ...string[]]),
+    /** Optional: only used so a woman is never the only woman at a table. */
+    gender: z.enum(ids(CREW_GENDERS) as [string, ...string[]]).default("unsaid"),
     phone: z.string().transform((v, ctx) => {
       const normalized = normalizeIndianMobile(v);
       if (!normalized) {

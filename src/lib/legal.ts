@@ -7,6 +7,8 @@ export interface LegalDetails {
   /** Registered business name, e.g. "Freezme Experiences Private Limited" */
   entityName: string | null;
   supportEmail: string;
+  /** Customer support phone number, if there is one */
+  supportPhone: string | null;
   /** Registered or postal address */
   address: string | null;
   /** Grievance officer's name (Consumer Protection (E-Commerce) Rules, 2020) */
@@ -23,6 +25,7 @@ export function getLegalDetails(): LegalDetails {
     brand: "Freezme",
     entityName: clean(process.env.NEXT_PUBLIC_LEGAL_ENTITY_NAME),
     supportEmail,
+    supportPhone: clean(process.env.NEXT_PUBLIC_SUPPORT_PHONE),
     address: clean(process.env.NEXT_PUBLIC_BUSINESS_ADDRESS),
     grievanceOfficer: clean(process.env.NEXT_PUBLIC_GRIEVANCE_OFFICER),
     grievanceEmail: clean(process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL) ?? supportEmail,

@@ -5,7 +5,8 @@
  *   DATABASE_URL=<target> npx tsx scripts/apply-real-venue-content.ts          -> DRY RUN (prints the changes)
  *   DATABASE_URL=<target> npx tsx scripts/apply-real-venue-content.ts --apply  -> backs up the rows to JSON, then applies
  *
- * Only text fields change. Slugs, prices, images and bookings are left alone. Safe to re-run.
+ * Only text fields change (including a curated plan's prompt). Slugs, prices, images and bookings are left
+ * alone. Safe to re-run.
  */
 import fs from "fs";
 import path from "path";
@@ -90,10 +91,9 @@ async function main() {
   console.log("\nCurated plans:");
   for (const plan of itineraries) {
     const next = REAL_ITINERARY_CONTENT[plan.slug!];
-    if (diff(plan.slug!, plan, { title: next.title, summary: next.summary })) {
-      ops.push(() =>
-        prisma.itinerary.update({ where: { id: plan.id }, data: { title: next.title, summary: next.summary } })
-      );
+    const planText = { title: next.title, summary: next.summary, ...(next.prompt ? { prompt: next.prompt } : {}) };
+    if (diff(plan.slug!, plan, planText)) {
+      ops.push(() => prisma.itinerary.update({ where: { id: plan.id }, data: planText }));
     }
     for (const stop of plan.stops) {
       const s = next.stops[stop.stepOrder];

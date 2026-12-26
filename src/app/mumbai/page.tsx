@@ -12,9 +12,9 @@ function safeJsonLd(data: unknown): string {
 }
 
 export const metadata: Metadata = {
-  title: "Mumbai Experience Directory — 24 Curated Guides by Mood, Hub & Budget",
+  title: "Mumbai Experience Directory — Curated Guides by Mood, Hub & Budget",
   description:
-    "Browse 24 curated Mumbai guides across Date Night, Solo Open Tables, Bandra West, Lower Parel, Colaba, Juhu, Comedy, Rooftops, and Under ₹2,000 plans.",
+    "Browse curated Mumbai guides across Solo Open Tables, Bandra West, Lower Parel, Colaba, Juhu, Comedy, Rooftops, and Under ₹2,000 plans.",
   alternates: {
     canonical: `${getSiteUrl()}/mumbai`,
   },

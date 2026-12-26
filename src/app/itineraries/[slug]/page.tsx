@@ -97,7 +97,7 @@ export default async function ItineraryCanonicalPage({
     name: plan.title,
     description: plan.summary,
     url: canonicalUrl,
-    touristType: plan.mood || "Couples and Friends",
+    touristType: plan.mood || "Friends and small groups",
     itinerary: {
       "@type": "ItemList",
       itemListElement: plan.stops.map((s, idx) => ({

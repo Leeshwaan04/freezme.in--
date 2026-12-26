@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { formatInr, type BusinessInventoryResponse } from "@/lib/client-types";
+import { moodTagLabel } from "@/lib/mood-labels";
 
 const CATEGORIES = ["DINING", "EVENTS", "MOVIES", "SPORTS", "ACTIVITIES", "STAYS"] as const;
 const NEIGHBORHOODS = [
@@ -284,7 +285,7 @@ export default function BusinessPortalPage() {
               </h2>
               <p className="text-sm leading-relaxed text-[#5A544C]">
                 Join Stage-1 Direct Supply across Bandra, Lower Parel, Colaba, and Juhu. Get
-                intent-matched group &amp; date-night bookings, Open Social Table demand, and SEO
+                intent-matched group bookings, Open Social Table demand, and SEO
                 discovery with zero upfront cost.
               </p>
               <ul className="space-y-2 text-xs text-[#141312]">
@@ -608,7 +609,7 @@ export default function BusinessPortalPage() {
                             : "border-[#E5DDD0] bg-[#FAF7F2] text-[#5A544C]"
                         }`}
                       >
-                        {m}
+                        {moodTagLabel(m)}
                       </button>
                     ))}
                   </div>

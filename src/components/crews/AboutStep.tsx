@@ -107,9 +107,11 @@ export function AboutStep({
       </FormField>
 
       <fieldset aria-describedby={describedBy("crew-gender", { hint: true, error: errors.gender })}>
-        <legend className="text-[15px] font-semibold text-ink">Gender</legend>
+        <legend className="text-[15px] font-semibold text-ink">
+          Gender <span className="font-normal text-ink-muted">(optional)</span>
+        </legend>
         <p id="crew-gender-hint" className="mt-1 text-sm leading-snug text-ink-muted">
-          Only used to keep tables balanced &mdash; a woman is never the only woman at a table.
+          Only used for one safety rule: a woman is never the only woman at a table. Skip it if you like.
         </p>
         <div className="mt-3 flex flex-wrap gap-2.5">
           {CREW_GENDERS.map((g) => (

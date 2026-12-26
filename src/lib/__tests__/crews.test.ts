@@ -43,6 +43,13 @@ describe("crew join validation", () => {
     expect(crewJoinSchema.safeParse({ ...validInput(), birthYear: 1890 }).success).toBe(false);
   });
 
+  it("treats gender as optional, stored as \"prefer not to say\" when left out", () => {
+    const { gender: _gender, ...withoutGender } = validInput();
+    const parsed = crewJoinSchema.safeParse(withoutGender);
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.gender).toBe("unsaid");
+  });
+
   it("requires the rules to be accepted", () => {
     expect(crewJoinSchema.safeParse({ ...validInput(), acceptRules: false }).success).toBe(false);
   });

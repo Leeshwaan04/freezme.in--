@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { JoinFlow } from "@/components/crews/JoinFlow";
 import { JoinProgress } from "@/components/crews/JoinProgress";
+import { CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 
 export const metadata: Metadata = {
   title: "Take the 2-minute quiz",
   description:
-    "Seven quick questions, then pick a Saturday. Freezme matches you with five people you'll get along with in Mumbai. Free to join.",
+    `Seven quick questions, then pick a Saturday. Freezme puts you in a group of six people you'll get along with in Mumbai. The quiz is free; a seat is ${CREW_SEAT_PRICE_LABEL}.`,
   alternates: { canonical: "/join" },
 };
 
@@ -19,7 +20,7 @@ function JoinLoading() {
         Take the 2-minute quiz
       </h1>
       <p className="mt-3 text-[15px] leading-relaxed text-ink-muted">
-        Seven quick questions, then pick a Saturday. Free to join.
+        Seven quick questions, then pick a Saturday. The quiz is free; a seat is {CREW_SEAT_PRICE_LABEL}.
       </p>
       <div className="mt-8 space-y-3">
         {[0, 1, 2, 3].map((i) => (

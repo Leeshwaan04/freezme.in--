@@ -172,7 +172,7 @@ async function main() {
       address: "34th Floor, Dr. E. Moses Rd, Worli, Mumbai 400018",
       latitude: 18.9942,
       longitude: 72.8195,
-      imageUrl: "/images/experiences/rooftop-date.png",
+      imageUrl: "/images/experiences/rooftop-evening.png",
       durationMinutes: 120,
       indicativePriceInr: 1250,
       priceTier: PriceTier.PREMIUM,
@@ -766,7 +766,7 @@ async function main() {
     data: {
       slug: "saturday-bandra-date-night-under-5000",
       title: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].title,
-      prompt: "Perfect Saturday evening in Mumbai for a couple, budget ₹5,000",
+      prompt: REAL_ITINERARY_CONTENT["saturday-bandra-date-night-under-5000"].prompt!,
       city: "Mumbai",
       mood: "date-night",
       partySize: 2,

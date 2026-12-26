@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/LegalPage";
+import { CREW_REFUND_CUTOFF_HOURS, CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 import { getLegalDetails } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -40,17 +41,19 @@ export default function TermsPage() {
       <section id="crews">
         <h2>Freezme Crews</h2>
         <p>
-          A crew is a small group of people, matched from their quiz answers, who meet on a Saturday at a public place
-          such as a café, a comedy room, a karting track or a cinema.
+          A crew is a group of six people, put together from their quiz answers, who meet on a Saturday at a public
+          place such as a café, a comedy room, a karting track or a cinema. Crews are for making friends; we never pair
+          people off.
         </p>
         <ul>
-          <li><strong>Joining is free.</strong> {legal.brand} does not charge for a seat. At the venue, each person orders and pays for their own food, drinks or ticket, directly to the venue and under its terms.</li>
+          <li><strong>A seat costs {CREW_SEAT_PRICE_LABEL}, including all taxes.</strong> It pays for organising your Saturday: the crew, the reservation and a person checking every table. Taking the quiz and joining the invite list are free. At the venue, each person orders and pays for their own food, drinks or ticket, directly to the venue and under its terms.</li>
           <li>You must be 18 or older. Crews where drinks are likely are for people aged 25 and over, and the venue may ask for ID.</li>
-          <li>Asking for a seat is not a confirmed place. We match crews from everyone&apos;s answers and confirm a day before; we can&apos;t promise to seat everyone who asks.</li>
+          <li>Asking for a seat is not a confirmed place. After you ask, we send you a secure payment link, and your seat is confirmed once it&apos;s paid. We put crews together from everyone&apos;s answers and share the details a day before; we can&apos;t promise to seat everyone who asks.</li>
+          <li>You get a full refund if we can&apos;t place you in a crew, if we cancel or move the Saturday, or if you cancel from your crew page at least {CREW_REFUND_CUTOFF_HOURS} hours before it starts. See the <Link href="/refund-policy">cancellation &amp; refund policy</Link>.</li>
           <li>Your crew sees your first name and the place you meet. We don&apos;t share your phone number or email with them.</li>
           <li>Be kind and on time. No harassment, pressure or unwanted contact, no selling or recruiting, and follow the venue&apos;s rules. You can report anyone privately; a person reviews every report within 24 hours, and we may pause an account while we look into it, or remove it.</li>
           <li>If you can&apos;t make it, tell us from your crew page so someone else gets the seat. If you miss 3 crews in 90 days without telling us, we pause your invites for 30 days.</li>
-          <li>&ldquo;See again&rdquo; picks are private. We only tell two people when both picked each other.</li>
+          <li>Reunions are for the whole crew. After a Saturday we ask each person privately whether they&apos;d like to meet the group again; if most say yes, we offer the crew another Saturday. We don&apos;t pair people off or pass on anyone&apos;s contact details.</li>
           <li>You travel to and from a crew on your own and are responsible for your own safety and belongings. The venue, not {legal.brand}, is responsible for what it serves and its premises.</li>
         </ul>
       </section>
@@ -96,9 +99,9 @@ export default function TermsPage() {
       <section>
         <h2>Payments</h2>
         <p>
-          Online payments are processed by our payment partner, Dodo Payments, which acts as the merchant of record for
-          the transaction; your bank or card statement may show its name. We never see or store your full card or UPI
-          details.
+          Bookings paid at checkout on {legal.brand} are processed by our payment partner, Dodo Payments, which acts as
+          the merchant of record for the transaction; your bank or card statement may show its name. Crew seats are paid
+          through a secure payment link from our payment gateway. We never see or store your full card or UPI details.
         </p>
       </section>
 

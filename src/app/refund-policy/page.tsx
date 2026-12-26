@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
+import { CREW_REFUND_CUTOFF_HOURS, CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 import { getLegalDetails } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Cancellation & refund policy",
-  description: "Freezme bookings are final sale. Here is when we refund or rebook, and how to ask.",
+  description: "When Freezme refunds a crew seat or a booking, and how to ask.",
   alternates: { canonical: "/refund-policy" },
 };
 
@@ -15,17 +16,27 @@ export default function RefundPolicyPage() {
       title="Cancellation & refund policy"
       intro={
         <p>
-          Freezme bookings are final sale: venues hold your seats the moment you pay, so you can&apos;t cancel or get a
-          refund because your plans changed. If something goes wrong on our side or the venue&apos;s, you are covered as
-          described below.
+          Crew seats can be refunded as described in the first section. Experience bookings paid at checkout are final
+          sale: venues hold your seats the moment you pay, so you can&apos;t cancel or get a refund because your plans
+          changed. If something goes wrong on our side or the venue&apos;s, you are covered as described below.
         </p>
       }
     >
       <section>
         <h2>Freezme Crews</h2>
         <p>
-          Joining a crew is free, so there is nothing to refund. What you order at the venue is paid to the venue, and
-          its own terms apply. If you can&apos;t make it, tell us from your crew page so someone else can have the seat.
+          A crew seat costs {CREW_SEAT_PRICE_LABEL}, including all taxes. Taking the quiz and joining the invite list
+          are free.
+        </p>
+        <ul>
+          <li>We can&apos;t place you in a crew: full refund.</li>
+          <li>We cancel the Saturday, or move it and the new date doesn&apos;t suit you: full refund.</li>
+          <li>You cancel from your crew page at least {CREW_REFUND_CUTOFF_HOURS} hours before the Saturday starts: full refund.</li>
+          <li>You cancel later than that, or don&apos;t come: no refund, because the seat was reserved for you and the table planned around you.</li>
+        </ul>
+        <p>
+          What you order at the venue is paid to the venue, and its own terms apply. If you can&apos;t make it, tell us
+          from your crew page so someone else can have the seat.
         </p>
       </section>
 

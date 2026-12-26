@@ -447,9 +447,11 @@ describe("Freezme core: booking lifecycle", () => {
 });
 
 describe("Freezme core: content & plumbing", () => {
-  it("exposes 30+ curated Mumbai SEO guides that only list bookable catalog items", async () => {
-    expect(MUMBAI_GUIDES.length).toBeGreaterThanOrEqual(30);
-    expect(getMumbaiGuide("date-night")).toBeDefined();
+  it("exposes 25+ curated Mumbai SEO guides that only list bookable catalog items", async () => {
+    expect(MUMBAI_GUIDES.length).toBeGreaterThanOrEqual(25);
+    expect(getMumbaiGuide("fun-with-friends")).toBeDefined();
+    // Freezme is for group outings: no date-night or couples guides
+    expect(getMumbaiGuide("date-night")).toBeUndefined();
     expect(getMumbaiGuide("nonexistent-mumbai-guide")).toBeUndefined();
 
     for (const guide of MUMBAI_GUIDES) {
@@ -457,6 +459,7 @@ describe("Freezme core: content & plumbing", () => {
       const text = JSON.stringify(guide);
       expect(text, `/mumbai/${guide.slug} must not claim third-party comparisons`).not.toMatch(/BookMyShow|District by|District app|District feed|(,|or|and) District\b/i);
       expect(text, `/mumbai/${guide.slug} must not promise refunds`).not.toMatch(/free cancellation|refund window/i);
+      expect(text, `/mumbai/${guide.slug} must not read as dating`).not.toMatch(/date night|\bdate (ideas|plans?|dining)\b|couples?\b|romantic/i);
       const res = await discoverExperiences({
         ...guide.discoverFilter,
         partySize: guide.discoverFilter.partySize ?? 2,
@@ -486,7 +489,7 @@ describe("Freezme core: content & plumbing", () => {
     expect(flagship.length).toBe(3);
 
     expect(INDEXNOW_KEY.length).toBeGreaterThanOrEqual(8);
-    expect((await submitUrlsToIndexNow(["/mumbai/date-night"])).submitted).toBe(false);
+    expect((await submitUrlsToIndexNow(["/mumbai/fun-with-friends"])).submitted).toBe(false);
 
     const uniquePath = `/unit-${crypto.randomUUID()}`;
     await recordAnalyticsEvent({ eventName: "CONCIERGE_GENERATED", path: uniquePath, meta: { source: "vitest" } });

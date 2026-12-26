@@ -49,7 +49,7 @@ export const REAL_VENUE_CONTENT: Record<string, RealVenueContent> = {
     subcategory: "Rooftop Bar",
     neighborhood: "Worli",
     address: "Four Seasons Hotel, 1/136 Dr E Moses Rd, Worli, Mumbai 400018",
-    vibeKeywords: ["rooftop", "bar", "cocktails", "worli", "evening", "romantic"],
+    vibeKeywords: ["rooftop", "bar", "cocktails", "worli", "evening", "sea view"],
   },
   "FRZ-MUM-105": {
     title: "Go-karting at Smaaash, Lower Parel",
@@ -83,10 +83,17 @@ export const REAL_EDGE_REASONS: Record<string, string> = {
 /** Curated plans built only from the real venues, keyed by slug. Stops keyed by stepOrder. */
 export const REAL_ITINERARY_CONTENT: Record<
   string,
-  { title: string; summary: string; stops: Record<number, { roleLabel: string; rationale: string }> }
+  {
+    title: string;
+    summary: string;
+    /** The request the plan answers, shown in the planner (optional: left alone when absent) */
+    prompt?: string;
+    stops: Record<number, { roleLabel: string; rationale: string }>;
+  }
 > = {
   "saturday-bandra-date-night-under-5000": {
-    title: "Your Saturday Date Plan in Mumbai",
+    title: "Your Saturday in Mumbai: Coffee, Comedy & Rooftop Drinks",
+    prompt: "Saturday evening out in Mumbai for two, budget ₹5,000",
     summary:
       "Coffee at Subko in Bandra, a show at The Habitat in Khar, then drinks at AER, the Four Seasons rooftop bar in Worli.",
     stops: {

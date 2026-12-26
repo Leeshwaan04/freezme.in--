@@ -1,9 +1,10 @@
 import { CrewSeatStatus, type CrewSlot, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 import { CREW_AREAS, CREW_FORMATS, labelFor } from "@/lib/crews/quiz";
 import type { CrewProfileView, CrewSeatView, CrewSlotView } from "@/lib/crews/types";
 
-/** Sign-ups for a Saturday close this long before it starts, so crews can be matched and revealed. */
+/** Sign-ups for a Saturday close this long before it starts, so crews can be put together and revealed. */
 export const CREW_SIGNUP_CLOSES_HOURS = 48;
 
 /** Seats that count against a slot's capacity. */
@@ -108,7 +109,12 @@ export function crewJoinedEmailHtml(params: {
   <p style="font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#D94E28;margin:0 0 8px;"><strong>FREEZME CREWS</strong></p>
   <h2 style="margin:0 0 12px;font-weight:600;">You're in, ${name}.</h2>
   <p style="font-size:15px;margin:0 0 12px;">${what}</p>
-  <p style="font-size:15px;margin:0 0 12px;">What happens next: we match crews of six from everyone's answers. We'll message you on WhatsApp and email with your crew's first names and the place a day before. Joining is free. At the venue, everyone pays for what they order.</p>
+  ${
+    params.seat
+      ? `<p style="font-size:15px;margin:0 0 12px;">We'll send you a secure payment link for your seat (${CREW_SEAT_PRICE_LABEL}, all taxes included). Your seat is confirmed once it's paid.</p>`
+      : ""
+  }
+  <p style="font-size:15px;margin:0 0 12px;">What happens next: we put crews of six together from everyone's answers. We'll message you on WhatsApp and email with your crew's first names and the place a day before. At the venue, everyone pays for what they order.</p>
   <p style="font-size:15px;margin:0 0 12px;">Can't make it? Let us know from <a href="${params.siteUrl}/my-crew" style="color:#D94E28;">your crew page</a> so someone else can have the seat.</p>
   <p style="font-size:13px;color:#5A544C;margin:16px 0 0;">You're getting this because you joined Freezme Crews at freezme.in.</p>
 </div>`;

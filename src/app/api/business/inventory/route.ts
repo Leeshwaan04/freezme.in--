@@ -196,7 +196,7 @@ export async function POST(req: Request) {
     const freezmeId = `FRZ-MUM-${suffix}`;
 
     const imageByCategory: Record<string, string> = {
-      DINING: "/images/experiences/rooftop-date.png",
+      DINING: "/images/experiences/rooftop-evening.png",
       EVENTS: "/images/experiences/comedy-club.png",
       MOVIES: "/images/experiences/cinema-lounge.png",
       SPORTS: "/images/experiences/karting-arena.png",

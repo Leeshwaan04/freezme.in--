@@ -240,7 +240,7 @@ export async function generateConciergeItinerary(params: {
 
     const moodLabel =
       intent.mood === "date-night"
-        ? "Date Night"
+        ? "Evening Out"
         : intent.mood === "fun-with-friends"
           ? "Crew Outing"
           : intent.mood === "adventure"
