@@ -16,9 +16,10 @@ export interface JoinDoneState {
   email: string | null;
 }
 
-/** The last screen of /join: every seat filled, and a plain account of what happens next. */
+/** The last screen of /join: the seat confirmed (or a place on the list), and what happens next. */
 export function JoinDone({ state, headingRef }: { state: JoinDoneState; headingRef: Ref<HTMLHeadingElement> }) {
   const when = state.seat ? splitCrewTime(state.seat.slot.startsAt) : null;
+  const paid = state.seat?.status === "CONFIRMED";
 
   return (
     <div className="mx-auto max-w-2xl px-5 pb-20 pt-8 sm:px-6 sm:pt-12">
@@ -46,7 +47,7 @@ export function JoinDone({ state, headingRef }: { state: JoinDoneState; headingR
         {state.seat && when ? (
           <div className="border border-ink bg-surface">
             <p className="border-b border-border-archival px-5 py-2.5 font-mono-data text-[11px] uppercase tracking-[0.16em] text-ink-muted">
-              Your Saturday · Seat asked for
+              Your Saturday · {paid ? "Seat confirmed" : "Seat asked for"}
             </p>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-5 py-5">
               <div>
@@ -57,6 +58,11 @@ export function JoinDone({ state, headingRef }: { state: JoinDoneState; headingR
                 {when.day} · {when.time}
               </p>
             </div>
+            {paid && (
+              <p className="border-t border-border-archival px-5 py-3 text-[15px] font-semibold text-sage">
+                Paid {CREW_SEAT_PRICE_LABEL} · all taxes included
+              </p>
+            )}
           </div>
         ) : (
           <div className="border border-ink bg-surface px-5 py-5">
@@ -70,8 +76,8 @@ export function JoinDone({ state, headingRef }: { state: JoinDoneState; headingR
         <ol className="mt-4 border-t border-border-archival">
           {[
             ...(state.seat
-              ? [`We send you a secure payment link for your seat (${CREW_SEAT_PRICE_LABEL}). It\u2019s confirmed once paid.`]
-              : []),
+              ? []
+              : [`When a Saturday opens in your areas, we invite you. You pay for a seat (${CREW_SEAT_PRICE_LABEL}) when you pick it.`]),
             "We put crews of six together from everyone\u2019s answers, and a person checks every table.",
             "A day before, your crew\u2019s first names and the place arrive on WhatsApp and email.",
             "On the day, everyone pays the venue for their own order.",
@@ -84,8 +90,8 @@ export function JoinDone({ state, headingRef }: { state: JoinDoneState; headingR
         </ol>
         {state.emailSent && (
           <p className="mt-4 text-sm text-ink-muted">
-            We&rsquo;ve emailed {state.email ? <strong className="font-semibold text-ink">{state.email}</strong> : "you"} a
-            copy of this.
+            We&rsquo;ve emailed {state.email ? <strong className="font-semibold text-ink">{state.email}</strong> : "you"}{" "}
+            {paid ? "your receipt" : "a copy of this"}.
           </p>
         )}
 

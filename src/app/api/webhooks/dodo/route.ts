@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { verifyDodoWebhookSignature } from "@/lib/payments/dodo";
 import { confirmBookingPayment } from "@/lib/bookings/orchestrator";
 import { activatePassportPro } from "@/lib/payments/passport-pro";
+import { CrewPaymentError, applyCrewRefundEvent, confirmCrewSeatPayment } from "@/lib/crews/payments";
+import { CREW_PAYMENT_KIND } from "@/lib/crews/rules";
 
 interface DodoWebhookEvent {
   type?: string;
   data?: {
     payment_id?: string;
+    refund_id?: string;
     status?: string;
     total_amount?: number;
     currency?: string;
@@ -35,7 +38,16 @@ export async function POST(req: Request) {
     const event = JSON.parse(rawBody) as DodoWebhookEvent;
     if (event.type === "payment.succeeded" && event.data?.payment_id) {
       const meta = event.data.metadata ?? {};
-      if (meta.type === "BOOKING" && meta.bookingId && meta.userId) {
+      if (meta.type === CREW_PAYMENT_KIND) {
+        // Checks the payment with Dodo before confirming the seat. Unexpected failures answer 500 so Dodo retries.
+        await confirmCrewSeatPayment({ paymentId: event.data.payment_id }).catch((err) => {
+          if (err instanceof CrewPaymentError) {
+            console.error("Webhook crew seat payment refused:", err.message);
+            return;
+          }
+          throw err;
+        });
+      } else if (meta.type === "BOOKING" && meta.bookingId && meta.userId) {
         await confirmBookingPayment({
           bookingId: meta.bookingId,
           userId: meta.userId,
@@ -66,6 +78,14 @@ export async function POST(req: Request) {
           console.error("Webhook Passport Pro activation error:", err);
         });
       }
+    }
+
+    if ((event.type === "refund.succeeded" || event.type === "refund.failed") && event.data?.payment_id) {
+      await applyCrewRefundEvent({
+        paymentId: event.data.payment_id,
+        refundId: event.data.refund_id,
+        succeeded: event.type === "refund.succeeded",
+      });
     }
 
     return NextResponse.json({ received: true });

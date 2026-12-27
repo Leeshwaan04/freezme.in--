@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { JoinFlow } from "@/components/crews/JoinFlow";
+import { JoinFlow, type JoinReturn } from "@/components/crews/JoinFlow";
 import { JoinProgress } from "@/components/crews/JoinProgress";
 import { CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 
@@ -34,14 +34,19 @@ function JoinLoading() {
 export default async function JoinPage({
   searchParams,
 }: {
-  searchParams: Promise<{ slot?: string | string[] }>;
+  searchParams: Promise<{ slot?: string | string[]; seat?: string | string[]; payment_id?: string | string[] }>;
 }) {
-  const { slot } = await searchParams;
-  const initialSlotId = typeof slot === "string" && slot.length > 0 && slot.length <= 40 ? slot : null;
+  const { slot, seat, payment_id: paymentId } = await searchParams;
+  const id = (v: string | string[] | undefined, max: number) =>
+    typeof v === "string" && /^[A-Za-z0-9_-]+$/.test(v) && v.length <= max ? v : null;
+  const initialSlotId = id(slot, 40);
+  // Dodo's checkout sends the person back here with the seat and the payment to check
+  const seatId = id(seat, 40);
+  const returned: JoinReturn | null = seatId ? { seatId, paymentId: id(paymentId, 120) } : null;
 
   return (
     <Suspense fallback={<JoinLoading />}>
-      <JoinFlow initialSlotId={initialSlotId} />
+      <JoinFlow initialSlotId={initialSlotId} returned={returned} />
     </Suspense>
   );
 }

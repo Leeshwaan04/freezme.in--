@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { CREW_QUESTIONS, ageReachedInYear, youngestPossibleAge } from "@/lib/crews/quiz";
 import { crewJoinSchema, normalizeIndianMobile, quizAnswersProblem } from "@/lib/crews/schema";
 import { formatCrewTime } from "@/lib/crews/types";
+import {
+  CREW_CHECKOUT_MINUTES,
+  CREW_HOLD_MINUTES,
+  CREW_SEAT_PRICE_PAISE,
+  checkCrewPaymentRecord,
+  holdUntil,
+  isHoldingSeat,
+  refundDueOnCancel,
+} from "@/lib/crews/rules";
 
 const year = new Date().getFullYear();
 
@@ -95,5 +104,47 @@ describe("crew ages and times", () => {
 
   it("shows times in Mumbai time", () => {
     expect(formatCrewTime("2027-01-09T05:30:00Z")).toBe("Sat, 9 Jan, 11:00 am");
+  });
+});
+
+describe("paying for a crew seat", () => {
+  const now = new Date("2027-01-04T10:00:00Z");
+  const meta = { type: "CREW_SEAT", seatId: "seat_1", userId: "user_1" };
+
+  it("holds a place a little longer than the checkout stays open", () => {
+    expect(CREW_HOLD_MINUTES).toBeGreaterThan(CREW_CHECKOUT_MINUTES);
+    expect(CREW_CHECKOUT_MINUTES).toBeGreaterThanOrEqual(15); // Dodo's minimum
+    expect(holdUntil(now).getTime() - now.getTime()).toBe(CREW_HOLD_MINUTES * 60_000);
+  });
+
+  it("counts confirmed seats and live holds against a Saturday's places, not lapsed ones", () => {
+    const later = new Date(now.getTime() + 60_000);
+    const earlier = new Date(now.getTime() - 60_000);
+    expect(isHoldingSeat({ status: "CONFIRMED", holdExpiresAt: null }, now)).toBe(true);
+    expect(isHoldingSeat({ status: "REQUESTED", holdExpiresAt: null }, now)).toBe(true);
+    expect(isHoldingSeat({ status: "HELD", holdExpiresAt: later }, now)).toBe(true);
+    expect(isHoldingSeat({ status: "HELD", holdExpiresAt: earlier }, now)).toBe(false);
+    expect(isHoldingSeat({ status: "HELD", holdExpiresAt: null }, now)).toBe(false);
+    expect(isHoldingSeat({ status: "CANCELLED", holdExpiresAt: later }, now)).toBe(false);
+  });
+
+  it("refunds a freed seat only 48 hours or more before the Saturday", () => {
+    const hours = (h: number) => new Date(now.getTime() + h * 3_600_000);
+    expect(refundDueOnCancel(hours(48), now)).toBe(true);
+    expect(refundDueOnCancel(hours(200), now)).toBe(true);
+    expect(refundDueOnCancel(hours(47.9), now)).toBe(false);
+  });
+
+  it("accepts only a succeeded rupee payment of the full price, for a crew seat", () => {
+    const paid = { status: "succeeded", total_amount: CREW_SEAT_PRICE_PAISE, currency: "INR", metadata: meta };
+    expect(CREW_SEAT_PRICE_PAISE).toBe(149_900);
+    expect(checkCrewPaymentRecord(paid)).toEqual({ ok: true, seatId: "seat_1", userId: "user_1" });
+    expect(checkCrewPaymentRecord({ ...paid, metadata: { ...meta, type: "BOOKING" } })).toEqual({ ok: false, reason: "not_crew" });
+    expect(checkCrewPaymentRecord({ ...paid, metadata: null })).toEqual({ ok: false, reason: "not_crew" });
+    expect(checkCrewPaymentRecord({ ...paid, status: "processing" })).toMatchObject({ ok: false, reason: "pending" });
+    expect(checkCrewPaymentRecord({ ...paid, status: "failed" })).toMatchObject({ ok: false, reason: "failed" });
+    expect(checkCrewPaymentRecord({ ...paid, status: "cancelled" })).toMatchObject({ ok: false, reason: "failed" });
+    expect(checkCrewPaymentRecord({ ...paid, total_amount: 99_900 })).toMatchObject({ ok: false, reason: "wrong_amount" });
+    expect(checkCrewPaymentRecord({ ...paid, currency: "USD" })).toMatchObject({ ok: false, reason: "wrong_amount" });
   });
 });

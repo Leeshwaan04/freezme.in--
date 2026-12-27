@@ -55,7 +55,7 @@ export default function PrivacyPage() {
           <li><strong>Your crew:</strong> your first name, and that you&apos;re coming. Never your phone number, email, birth year or quiz answers.</li>
           <li><strong>WhatsApp (Meta):</strong> your number and the messages we send you about your crew, when we contact you there.</li>
           <li><strong>The venue you booked:</strong> your name, booking code, guest count, slot and any notes, so they can honour the booking.</li>
-          <li><strong>Our payment partners:</strong> your name, email and the amount, to process a payment. Bookings paid at checkout go through Dodo Payments; crew seat payment links come from our payment gateway, which handles your card or UPI details.</li>
+          <li><strong>Our payment partners:</strong> your name, email and the amount, to process a payment. Crew seats and bookings paid at checkout go through Dodo Payments, which handles your card or UPI details.</li>
           <li><strong>Our email provider:</strong> your email address, to send sign-in codes, booking confirmations and emails you asked for.</li>
           <li><strong>Hosting and database providers</strong> that run the site on our behalf, and authorities where the law requires it.</li>
         </ul>

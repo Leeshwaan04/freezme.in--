@@ -48,7 +48,7 @@ export default function TermsPage() {
         <ul>
           <li><strong>A seat costs {CREW_SEAT_PRICE_LABEL}, including all taxes.</strong> It pays for organising your Saturday: the crew, the reservation and a person checking every table. Taking the quiz and joining the invite list are free. At the venue, each person orders and pays for their own food, drinks or ticket, directly to the venue and under its terms.</li>
           <li>You must be 18 or older. Crews where drinks are likely are for people aged 25 and over, and the venue may ask for ID.</li>
-          <li>Asking for a seat is not a confirmed place. After you ask, we send you a secure payment link, and your seat is confirmed once it&apos;s paid. We put crews together from everyone&apos;s answers and share the details a day before; we can&apos;t promise to seat everyone who asks.</li>
+          <li>You pay for a seat when you pick a Saturday, and your seat is confirmed once it&apos;s paid. We hold the seat for you for a few minutes while you pay; if the payment doesn&apos;t go through, nothing is charged and the seat goes back on sale. We put crews together from everyone&apos;s answers and share the details a day before.</li>
           <li>You get a full refund if we can&apos;t place you in a crew, if we cancel or move the Saturday, or if you cancel from your crew page at least {CREW_REFUND_CUTOFF_HOURS} hours before it starts. See the <Link href="/refund-policy">cancellation &amp; refund policy</Link>.</li>
           <li>Your crew sees your first name and the place you meet. We don&apos;t share your phone number or email with them.</li>
           <li>Be kind and on time. No harassment, pressure or unwanted contact, no selling or recruiting, and follow the venue&apos;s rules. You can report anyone privately; a person reviews every report within 24 hours, and we may pause an account while we look into it, or remove it.</li>
@@ -99,9 +99,9 @@ export default function TermsPage() {
       <section>
         <h2>Payments</h2>
         <p>
-          Bookings paid at checkout on {legal.brand} are processed by our payment partner, Dodo Payments, which acts as
-          the merchant of record for the transaction; your bank or card statement may show its name. Crew seats are paid
-          through a secure payment link from our payment gateway. We never see or store your full card or UPI details.
+          Crew seats and bookings paid at checkout on {legal.brand} are processed by our payment partner, Dodo
+          Payments, which acts as the merchant of record for the transaction; your bank or card statement may show its
+          name. We never see or store your full card or UPI details.
         </p>
       </section>
 

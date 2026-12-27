@@ -9,6 +9,7 @@ import { ABOUT_FIELD_IDS, AboutStep, type AboutField } from "@/components/crews/
 import { ChoiceList } from "@/components/crews/ChoiceList";
 import { EmailStep, type EmailPhase } from "@/components/crews/EmailStep";
 import { JoinDone, type JoinDoneState } from "@/components/crews/JoinDone";
+import { PayStep } from "@/components/crews/PayStep";
 import { SlotStep, type SlotsState } from "@/components/crews/SlotStep";
 import { JoinProgress } from "@/components/crews/JoinProgress";
 import {
@@ -21,7 +22,14 @@ import {
 import { CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 import { CREW_AREAS, CREW_FORMATS, CREW_QUESTIONS, labelFor } from "@/lib/crews/quiz";
 import { crewJoinSchema } from "@/lib/crews/schema";
-import type { CrewErrorResponse, CrewJoinResponse, CrewSlotsResponse } from "@/lib/crews/types";
+import type {
+  CrewCheckoutResponse,
+  CrewErrorResponse,
+  CrewJoinResponse,
+  CrewSeatView,
+  CrewSlotsResponse,
+  CrewVerifyResponse,
+} from "@/lib/crews/types";
 
 const QUIZ_STEPS = CREW_QUESTIONS.map((q) => `${QUIZ_STEP_PREFIX}${q.id}`);
 const ADVANCE_MS = 250;
@@ -42,7 +50,7 @@ const HEADINGS: Record<string, string> = {
 const HINTS: Record<string, string> = {
   areas: "Pick as many as you like. Each crew meets in one area.",
   formats: "Pick as many as you like. At the venue, everyone pays for their own order.",
-  slot: `A seat is ${CREW_SEAT_PRICE_LABEL}, paid by a secure link after you ask. Sign-ups close two days before each Saturday, so we can put the tables together.`,
+  slot: `A seat is ${CREW_SEAT_PRICE_LABEL}, all taxes included; you pay on the last step to confirm it. Sign-ups close two days before each Saturday, so we can put the tables together.`,
   about: "This is all we need to seat you at the right table.",
   email: "One last step, so your crew details reach you.",
 };
@@ -58,7 +66,35 @@ function sectionOf(step: string): string {
   if (step === "areas" || step === "formats") return "Your plans";
   if (step === "slot") return "Your Saturday";
   if (step === "about") return "About you";
+  if (step === "pay") return "Your seat";
   return "Your email";
+}
+
+/** Coming back from Dodo's checkout: /join?seat=…&payment_id=…&status=… */
+export interface JoinReturn {
+  seatId: string;
+  paymentId: string | null;
+}
+
+const PAY_HEADING = "Pay for your seat";
+const PAY_HINT = "Your seat is confirmed as soon as the payment goes through.";
+const CHECK_ATTEMPTS = 8;
+const CHECK_EVERY_MS = 2500;
+
+type VerifyResult = { ok: true; data: CrewVerifyResponse } | { ok: false; status: number };
+
+async function verifySeat(seatId: string, paymentId: string | null): Promise<VerifyResult> {
+  try {
+    const res = await fetch(`/api/crews/seats/${encodeURIComponent(seatId)}/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(paymentId ? { paymentId } : {}),
+    });
+    if (!res.ok) return { ok: false, status: res.status };
+    return { ok: true, data: (await res.json()) as CrewVerifyResponse };
+  } catch {
+    return { ok: false, status: 0 };
+  }
 }
 
 function payloadOf(d: JoinDraft) {
@@ -120,7 +156,7 @@ function firstProblem(d: JoinDraft): Problem | null {
   return null;
 }
 
-export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
+export function JoinFlow({ initialSlotId, returned = null }: { initialSlotId: string | null; returned?: JoinReturn | null }) {
   // Answers are restored from this tab's sessionStorage, which only exists in the browser.
   use(browser("The quiz restores answers saved in this tab's sessionStorage."));
 
@@ -142,6 +178,11 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<{ message: string; retry: boolean } | null>(null);
   const [done, setDone] = useState<JoinDoneState | null>(null);
+  /** Step 13: the seat held while the person pays. */
+  const [pay, setPay] = useState<CrewSeatView | null>(null);
+  const [payNotice, setPayNotice] = useState<string | null>(null);
+  /** Back from Dodo: checking the payment, or still waiting on it after a while. */
+  const [checking, setChecking] = useState<"checking" | "slow" | null>(returned ? "checking" : null);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -153,12 +194,15 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
   if (index === -1) index = draft.step === "email" ? steps.indexOf("about") : 0;
   const step = steps[index];
   const nextStep = steps[index + 1];
-  const total = steps.length;
+  // Picking a Saturday adds step 13, paying for the seat
+  const willPay = draft.slotChosen && draft.slotId !== null;
+  const total = steps.length + (willPay || pay ? 1 : 0);
+  if (pay) index = total - 1;
   const question = step.startsWith(QUIZ_STEP_PREFIX)
     ? CREW_QUESTIONS.find((q) => `${QUIZ_STEP_PREFIX}${q.id}` === step)
     : undefined;
-  const heading = question ? question.prompt : (HEADINGS[step] ?? "");
-  const viewKey = done ? "done" : step;
+  const heading = pay ? PAY_HEADING : question ? question.prompt : (HEADINGS[step] ?? "");
+  const viewKey = done ? "done" : checking ? "checking" : pay ? "pay" : step;
   const lastView = useRef(viewKey);
 
   // Keep answers across a refresh (cleared after a successful join).
@@ -170,6 +214,70 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
   useEffect(() => {
     if (initialSlotId) window.history.replaceState(null, "", "/join");
   }, [initialSlotId]);
+
+  // Back from Dodo's checkout: ask the server (which asks Dodo) whether the seat is paid
+  const returnedSeatId = returned?.seatId ?? null;
+  const returnedPaymentId = returned?.paymentId ?? null;
+  const runCheck = useCallback(
+    async (isCancelled: () => boolean) => {
+      if (!returnedSeatId) return;
+      for (let attempt = 0; attempt < CHECK_ATTEMPTS; attempt++) {
+        const result = await verifySeat(returnedSeatId, returnedPaymentId);
+        if (isCancelled()) return;
+        if (result.ok) {
+          const { outcome, seat, firstName, areaLabels, email, emailSent } = result.data;
+          if (outcome === "confirmed") {
+            clearStoredDraft();
+            setPay(null);
+            setDone({ firstName, seat, emailSent, areaLabels, email });
+            setChecking(null);
+            return;
+          }
+          if (outcome === "refunded") {
+            setPay(null);
+            setSlotNotice(
+              "Your payment came through after that Saturday filled up, so we’re refunding it in full. Pick another Saturday, or join the list for the next one."
+            );
+            setDraft((d) => ({ ...d, slotId: null, slotChosen: false, step: "slot" }));
+            setChecking(null);
+            return;
+          }
+          if (outcome === "failed" && seat) {
+            setPay(seat);
+            setPayNotice("The payment didn’t go through, so nothing was taken. You can try again.");
+            setChecking(null);
+            return;
+          }
+        } else if (result.status === 401 || result.status === 403 || result.status === 404) {
+          break;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, CHECK_EVERY_MS));
+        if (isCancelled()) return;
+      }
+      setChecking("slow");
+    },
+    [returnedSeatId, returnedPaymentId]
+  );
+
+  useEffect(() => {
+    if (!returnedSeatId) return;
+    window.history.replaceState(null, "", "/join");
+    let cancelled = false;
+    const start = window.setTimeout(() => void runCheck(() => cancelled), 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(start);
+    };
+  }, [returnedSeatId, runCheck]);
+
+  // Coming back with the browser's Back button from the checkout: the Pay button works again
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -272,6 +380,13 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
   function goBack() {
     cancelAdvance();
     setSubmitError(null);
+    if (pay) {
+      // Changing the Saturday: the old hold simply runs out
+      setPay(null);
+      setPayNotice(null);
+      goTo("slot");
+      return;
+    }
     if (index > 0) goTo(steps[index - 1]);
   }
 
@@ -303,6 +418,12 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
       });
       const data = (await res.json().catch(() => null)) as CrewJoinResponse | CrewErrorResponse | null;
       if (res.ok && data && "ok" in data) {
+        if (data.seat && data.seat.status !== "CONFIRMED") {
+          // Step 13: the seat is held; pay to confirm it
+          setPay(data.seat);
+          setPayNotice(null);
+          return;
+        }
         clearStoredDraft();
         setDone({
           firstName: draft.firstName.trim(),
@@ -325,7 +446,7 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
         goTo("email");
         return;
       }
-      if (err.code === "SLOT_FULL" || err.code === "SLOT_CLOSED" || err.code === "AGE_RULE") {
+      if (err.code === "SLOT_FULL" || err.code === "SLOT_CLOSED" || err.code === "AGE_RULE" || err.code === "PAYMENTS_UNAVAILABLE") {
         setSlotNotice(err.error);
         setDraft((d) => ({ ...d, slotId: null, slotChosen: false, step: "slot" }));
         reloadSlots();
@@ -342,6 +463,53 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function startCheckout() {
+    if (!pay || busy) return;
+    setBusy(true);
+    setSubmitError(null);
+    setPayNotice(null);
+    try {
+      const res = await fetch(`/api/crews/seats/${encodeURIComponent(pay.id)}/checkout`, { method: "POST" });
+      const data = (await res.json().catch(() => null)) as CrewCheckoutResponse | CrewErrorResponse | null;
+      if (res.ok && data && "checkoutUrl" in data) {
+        // Off to Dodo's checkout; it sends the browser back to /join?seat=…
+        window.location.assign(data.checkoutUrl);
+        return;
+      }
+      const err: CrewErrorResponse =
+        data && "error" in data ? data : { error: "We couldn’t open the payment just now. Please try again." };
+      if (err.code === "SLOT_FULL" || err.code === "SLOT_CLOSED") {
+        setPay(null);
+        setSlotNotice(err.error);
+        setDraft((d) => ({ ...d, slotId: null, slotChosen: false, step: "slot" }));
+        reloadSlots();
+      } else if (err.code === "ALREADY_PAID") {
+        // Paid in another tab, or the webhook got here first: show the confirmed seat
+        const result = await verifySeat(pay.id, null);
+        if (result.ok && result.data.outcome === "confirmed") {
+          const { seat, firstName, areaLabels, email, emailSent } = result.data;
+          clearStoredDraft();
+          setPay(null);
+          setDone({ firstName, seat, emailSent, areaLabels, email });
+          return;
+        }
+        setPayNotice(err.error);
+      } else if (res.status === 401) {
+        await refreshUser();
+        setPay(null);
+        setNeedsEmail(true);
+        setEmailPhase("enter");
+        setEmailError(err.error);
+        goTo("email");
+      } else {
+        setPayNotice(err.error);
+      }
+    } catch {
+      setPayNotice(NETWORK_ERROR);
+    }
+    setBusy(false);
   }
 
   async function handleAbout(e: FormEvent<HTMLFormElement>) {
@@ -440,9 +608,64 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
 
   const liveRegion = (
     <p aria-live="polite" className="sr-only">
-      {done ? `You're in, ${done.firstName}.` : `Step ${index + 1} of ${total}. ${heading}`}
+      {done
+        ? `You're in, ${done.firstName}.`
+        : checking
+          ? "Checking your payment."
+          : `Step ${index + 1} of ${total}. ${heading}`}
     </p>
   );
+
+  if (checking && !done) {
+    const slow = checking === "slow";
+    return (
+      <div data-join-flow className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-2xl flex-col px-5 sm:px-6">
+        {liveRegion}
+        <JoinProgress filled={5} kicker={`Step ${total} of ${total}`} section="Your seat" />
+        <div className="crew-rise flex-1 pb-10 pt-7 sm:pt-10">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-serif-display text-[2.35rem] leading-[1.04] text-ink outline-none sm:text-5xl"
+          >
+            {slow ? "Your payment is still being confirmed" : "Checking your payment"}
+          </h1>
+          {slow ? (
+            <>
+              <p className="mt-3 text-pretty text-[15px] leading-relaxed text-ink-muted">
+                Sometimes this takes a minute or two. Your seat is still held for you. As soon as the payment is through,
+                your crew page shows it and we email you.
+              </p>
+              <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-7">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChecking("checking");
+                    void runCheck(() => false);
+                  }}
+                  className="inline-flex h-[3.25rem] items-center justify-center gap-2 bg-terracotta-strong px-6 text-[15px] font-semibold text-white transition-colors hover:bg-terracotta-hover"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Check again
+                </button>
+                <Link
+                  href="/my-crew"
+                  className="inline-flex min-h-11 items-center text-[15px] font-semibold text-ink underline decoration-border-archival decoration-2 underline-offset-[6px] hover:decoration-ink"
+                >
+                  See your crew page
+                </Link>
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 flex items-center gap-2 text-[15px] text-ink-muted">
+              <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+              One moment while Dodo Payments confirms it.
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (done) {
     return (
@@ -453,8 +676,8 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
     );
   }
 
-  let hint: string | undefined = HINTS[step];
-  if (question?.kind === "multi") {
+  let hint: string | undefined = pay ? PAY_HINT : HINTS[step];
+  if (!pay && question?.kind === "multi") {
     const max = question.max ?? question.options.length;
     const picked = Array.isArray(draft.answers[question.id]) ? draft.answers[question.id].length : 0;
     hint =
@@ -465,7 +688,10 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
 
   let primaryLabel = "Next";
   let formId: string | undefined;
-  if (step === "about") {
+  if (pay) {
+    primaryLabel = `Pay ${CREW_SEAT_PRICE_LABEL}`;
+    canContinue = true;
+  } else if (step === "about") {
     formId = ABOUT_FORM;
     primaryLabel = user && !needsEmail ? "Join the crew" : "Next";
   } else if (step === "email") {
@@ -474,7 +700,9 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
   }
 
   let body: ReactNode = null;
-  if (question) {
+  if (pay) {
+    body = <PayStep seat={pay} notice={payNotice} />;
+  } else if (question) {
     const value = draft.answers[question.id];
     body = (
       <ChoiceList
@@ -567,10 +795,10 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
             Step {index + 1} of {total}
           </>
         }
-        section={sectionOf(step)}
+        section={sectionOf(pay ? "pay" : step)}
       />
 
-      <div key={step} className="crew-rise flex-1 pb-10 pt-7 sm:pt-10">
+      <div key={pay ? "pay" : step} className="crew-rise flex-1 pb-10 pt-7 sm:pt-10">
         <h1
           ref={headingRef}
           id="step-heading"
@@ -582,7 +810,7 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
         {hint && <p className="mt-3 text-pretty text-[15px] leading-relaxed text-ink-muted">{hint}</p>}
         <div className="mt-8">{body}</div>
 
-        {submitError && (
+        {submitError && !pay && (
           <div role="alert" className="mt-8 border border-terracotta-strong/50 bg-surface px-4 py-4">
             <p className="flex items-start gap-2 text-[15px] text-ink">
               <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-terracotta-strong" aria-hidden="true" />
@@ -628,7 +856,7 @@ export function JoinFlow({ initialSlotId }: { initialSlotId: string | null }) {
           <button
             type={formId ? "submit" : "button"}
             form={formId}
-            onClick={formId ? undefined : handleNext}
+            onClick={formId ? undefined : pay ? () => void startCheckout() : handleNext}
             disabled={!canContinue || busy}
             className="group inline-flex h-[3.25rem] min-w-[9.5rem] items-center justify-center gap-2 bg-terracotta-strong px-6 text-[15px] font-semibold text-white transition-colors hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:bg-ink/10 disabled:text-ink-muted"
           >

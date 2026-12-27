@@ -65,8 +65,9 @@ export default function PricingPage() {
       <section>
         <h2>How you pay</h2>
         <p>
-          After you ask for a seat, we send you a secure payment link by email and WhatsApp. Your seat is confirmed once
-          it&apos;s paid. Prices are in Indian rupees.
+          You pay for your seat on the last step of signing up, on the secure checkout of our payment partner, Dodo
+          Payments. We hold the seat for you while you pay, and it&apos;s confirmed as soon as the payment goes through.
+          Joining the list for the next Saturday is free; you pay when you pick one. Prices are in Indian rupees.
         </p>
       </section>
 

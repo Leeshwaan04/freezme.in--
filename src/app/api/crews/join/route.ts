@@ -8,8 +8,10 @@ import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-l
 import { isE2ETestMode } from "@/lib/security/mode";
 import { CREW_AREAS, labelFor, youngestPossibleAge } from "@/lib/crews/quiz";
 import { crewJoinSchema, firstIssueMessage } from "@/lib/crews/schema";
-import { HOLDING_STATUSES, crewJoinedEmailHtml, openSlotWhere, toSlotView } from "@/lib/crews/server";
-import { formatCrewTime, type CrewErrorResponse, type CrewJoinResponse, type CrewSeatView } from "@/lib/crews/types";
+import { isCrewPaymentConfigured } from "@/lib/crews/payments";
+import { holdUntil, isHoldingSeat } from "@/lib/crews/rules";
+import { crewJoinedEmailHtml, holdingSeatWhere, openSlotWhere, toSeatView } from "@/lib/crews/server";
+import type { CrewErrorResponse, CrewJoinResponse } from "@/lib/crews/types";
 
 class SeatRefused extends Error {
   constructor(
@@ -21,8 +23,9 @@ class SeatRefused extends Error {
 }
 
 /**
- * Join Freezme Crews: saves the quiz and contact details and, when a Saturday was picked,
- * asks for a seat on it. Free: nothing here takes or records a payment.
+ * Join Freezme Crews: saves the quiz and contact details and, when a Saturday was picked, holds a
+ * place on it while the person pays (the next step, /api/crews/seats/[id]/checkout). Joining the
+ * list for the next Saturday is free.
  */
 export async function POST(req: Request) {
   try {
@@ -45,6 +48,16 @@ export async function POST(req: Request) {
       );
     }
     const data = parsed.data;
+
+    if (data.slotId && !isCrewPaymentConfigured()) {
+      return NextResponse.json<CrewErrorResponse>(
+        {
+          error: "Seats can’t be paid for online just yet. Join the list for the next Saturday and we’ll invite you.",
+          code: "PAYMENTS_UNAVAILABLE",
+        },
+        { status: 503 }
+      );
+    }
 
     const seat = await prisma.$transaction(async (tx) => {
       const profileData = {
@@ -82,43 +95,49 @@ export async function POST(req: Request) {
         });
       }
 
-      const existing = await tx.crewSeat.findUnique({ where: { slotId_userId: { slotId: slot.id, userId: user.id } } });
-      const taken = await tx.crewSeat.count({ where: { slotId: slot.id, status: { in: HOLDING_STATUSES } } });
-      const alreadyHolding = existing && HOLDING_STATUSES.includes(existing.status);
-      if (!alreadyHolding && taken >= slot.seats) {
+      const now = new Date();
+      const existing = await tx.crewSeat.findUnique({
+        where: { slotId_userId: { slotId: slot.id, userId: user.id } },
+        include: { payments: true },
+      });
+      // Already paid for this Saturday: nothing to hold
+      if (existing && existing.status !== CrewSeatStatus.HELD && existing.status !== CrewSeatStatus.CANCELLED && existing.status !== CrewSeatStatus.REQUESTED) {
+        const taken = await tx.crewSeat.count({ where: { slotId: slot.id, ...holdingSeatWhere(now) } });
+        return toSeatView({ ...existing, slot }, taken);
+      }
+      const others = await tx.crewSeat.count({
+        where: { slotId: slot.id, ...holdingSeatWhere(now), ...(existing ? { id: { not: existing.id } } : {}) },
+      });
+      const alreadyHolding = existing !== null && isHoldingSeat(existing, now);
+      if (!alreadyHolding && others >= slot.seats) {
         throw new SeatRefused(409, {
           error: "That Saturday just filled up. Pick another, or join the list for the next one.",
           code: "SLOT_FULL",
         });
       }
 
-      const saved = alreadyHolding
-        ? existing
-        : existing
-          ? await tx.crewSeat.update({ where: { id: existing.id }, data: { status: CrewSeatStatus.REQUESTED } })
-          : await tx.crewSeat.create({ data: { slotId: slot.id, userId: user.id } });
-      const view: CrewSeatView = {
-        id: saved.id,
-        status: saved.status,
-        slot: toSlotView(slot, alreadyHolding ? taken : taken + 1),
-      };
-      return view;
+      // Hold the place while they pay; asking again just renews the hold
+      const hold = { status: CrewSeatStatus.HELD, holdExpiresAt: holdUntil(now), holdReminderSentAt: null };
+      const saved = existing
+        ? await tx.crewSeat.update({ where: { id: existing.id }, data: hold, include: { payments: true } })
+        : await tx.crewSeat.create({ data: { slotId: slot.id, userId: user.id, ...hold }, include: { payments: true } });
+      return toSeatView({ ...saved, slot }, others + 1);
     });
 
+    // A held seat's email is the receipt, sent once it's paid; joining the list gets one now
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://freezme.in").replace(/\/$/, "");
-    const delivery = isE2ETestMode()
-      ? { sent: false }
-      : await sendTransactionalEmail({
-          to: user.email,
-          subject: seat ? `You asked for a seat on ${formatCrewTime(seat.slot.startsAt)}` : "You're on the list for a Freezme crew",
-          html: crewJoinedEmailHtml({
-            firstName: data.firstName,
-            seat,
-            areaLabels: data.areas.map((a) => labelFor(CREW_AREAS, a)),
-            siteUrl,
-            whenLabel: seat ? formatCrewTime(seat.slot.startsAt) : null,
-          }),
-        });
+    const delivery =
+      isE2ETestMode() || seat
+        ? { sent: false }
+        : await sendTransactionalEmail({
+            to: user.email,
+            subject: "You're on the list for a Freezme crew",
+            html: crewJoinedEmailHtml({
+              firstName: data.firstName,
+              areaLabels: data.areas.map((a) => labelFor(CREW_AREAS, a)),
+              siteUrl,
+            }),
+          });
 
     void recordAnalyticsEvent({
       eventName: "CREW_JOINED",

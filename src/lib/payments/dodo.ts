@@ -171,6 +171,8 @@ export async function createDodoCheckoutSession(params: {
   customerEmail: string;
   returnUrl: string;
   metadata: Record<string, string>;
+  /** Close the checkout after this many minutes (Dodo allows 15 to 1440; its default is 24 hours). */
+  sessionExpiresInMinutes?: number;
 } & (
   | { productId: string; quantity: number; items?: undefined }
   /** Several lines in one payment, e.g. every stop of a plan */
@@ -194,6 +196,9 @@ export async function createDodoCheckoutSession(params: {
       billing_currency: "INR",
       return_url: params.returnUrl,
       metadata: params.metadata,
+      ...(params.sessionExpiresInMinutes
+        ? { session_expires_in_minutes: Math.min(1440, Math.max(15, Math.round(params.sessionExpiresInMinutes))) }
+        : {}),
     }),
   });
 
@@ -269,6 +274,30 @@ export async function getDodoPayment(paymentId: string): Promise<DodoPaymentReco
     throw new Error(`Failed to verify Dodo payment (${res.status}): ${text}`);
   }
   return (await res.json()) as DodoPaymentRecord;
+}
+
+export interface DodoRefundResult {
+  refund_id: string;
+  payment_id: string;
+  /** "succeeded", "failed", "pending" or "review" */
+  status: string;
+  amount?: number | null;
+}
+
+/** Refunds a payment in full (no items: the whole payment). Refunds may settle later; watch refund.* webhooks. */
+export async function createDodoRefund(params: { paymentId: string; reason: string }): Promise<DodoRefundResult> {
+  const res = await fetch(`${getDodoBaseUrl()}/refunds`, {
+    method: "POST",
+    headers: getDodoHeaders(),
+    body: JSON.stringify({ payment_id: params.paymentId, reason: params.reason.slice(0, 3000) }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new DodoApiError(`Dodo refund failed for ${params.paymentId} (${res.status}): ${text}`, res.status, text);
+  }
+  const data = (await res.json()) as DodoRefundResult;
+  if (!data.refund_id) throw new Error("Dodo Payments did not return a refund_id.");
+  return data;
 }
 
 /**

@@ -84,7 +84,7 @@ const FAQ = [
   },
   {
     q: "When do I pay?",
-    a: "After you ask for a seat, we send you a secure payment link. Your seat is confirmed once it\u2019s paid.",
+    a: "When you pick a Saturday, you pay for your seat on the last step of signing up, and it\u2019s confirmed as soon as the payment goes through. Joining the list for the next Saturday is free; you pay when you pick one.",
   },
   {
     q: "Can I get a refund?",

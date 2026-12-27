@@ -1029,7 +1029,7 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     guards.assertClean();
   });
 
-  test("joining a crew: quiz, a Saturday, about you, email code, done; My crew can give the seat back", async ({ page, browser, baseURL }) => {
+  test("joining a crew: quiz, a Saturday, about you, email code, pay, done; My crew frees the seat and refunds it", async ({ page, browser, baseURL }) => {
     const admin = (await browser.newContext({ baseURL })).request;
     await apiSignIn(admin, ADMIN_EMAIL);
     const created = await admin.post("/api/admin/crews", {
@@ -1080,16 +1080,33 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
       page.getByRole("button", { name: /^Confirm and join/ }).click(),
     ]);
     expect(joinRes.status()).toBe(200);
+    expect(((await joinRes.json()) as { seat: { status: string } }).seat.status).toBe("HELD");
+
+    // Step 13: pay before "You're in". The seat is held while the person pays.
+    await expect(heading).toHaveText("Pay for your seat");
+    await expect(page.getByText("Step 13 of 13", { exact: true })).toBeVisible();
+    await expect(page.getByText("One seat, all taxes included")).toBeVisible();
+    await expect(page.getByText(/holding this seat for you for \d+:\d\d/)).toBeVisible();
+    await expect(page.getByText(/You.re in/)).toHaveCount(0);
+    // Back from checkout, the server checks the payment (the local stand-in for Dodo) and confirms the seat
+    await page.getByRole("button", { name: /^Pay ₹1,499/ }).click();
     await expect(heading).toHaveText(/You.re in, Meera/);
+    await expect(page).toHaveURL(/\/join$/);
+    await expect(page.getByText(/Seat confirmed/)).toBeVisible();
+    await expect(page.getByText(/Paid ₹1,499 · all taxes included/)).toBeVisible();
     // No email provider in tests, so the page must not claim one was sent
     await expect(page.getByText(/We.ve emailed/)).toHaveCount(0);
 
     await page.getByRole("link", { name: /See your crew page/ }).click();
     await expect(page).toHaveURL(/\/my-crew$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Hello, Meera/);
+    await expect(page.getByText("Confirmed · paid ₹1,499")).toBeVisible();
     await page.getByRole("button", { name: /I can.t make it/ }).click();
+    // Eleven days out: freeing the seat refunds it in full
+    await expect(page.getByText(/so we refund your ₹1,499 in full/)).toBeVisible();
     await page.getByRole("button", { name: "Yes, free my seat" }).click();
-    await expect(page.getByText("Cancelled").first()).toBeVisible();
+    await expect(page.getByText(/Your refund of ₹1,499 is on its way/)).toBeVisible();
+    await expect(page.getByText("Cancelled · ₹1,499 refunded")).toBeVisible();
     await expect(page.getByRole("link", { name: "My crew" }).first()).toBeVisible();
 
     expect((await admin.post("/api/admin/crews", { data: { action: "SET_SLOT_OPEN", slotId, isOpen: false } })).status()).toBe(200);
@@ -1158,8 +1175,11 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     expect(((await refused.json()) as { code: string }).code).toBe("AGE_RULE");
     const joined = await young.post("/api/crews/join", { data: { ...youngPayload, slotId: coffee } });
     expect(joined.status()).toBe(200);
-    const joinedBody = (await joined.json()) as { seat: { id: string; status: string; slot: { seatsLeft: number } }; emailSent: boolean };
-    expect(joinedBody.seat).toMatchObject({ status: "REQUESTED", slot: { seatsLeft: 3 } });
+    const joinedBody = (await joined.json()) as { seat: { id: string; status: string; holdExpiresAt: string; slot: { seatsLeft: number } }; emailSent: boolean };
+    // Picking a Saturday holds the place for payment; no email until it's paid
+    expect(joinedBody.seat).toMatchObject({ status: "HELD", payment: null, slot: { seatsLeft: 3 } });
+    expect(new Date(joinedBody.seat.holdExpiresAt).getTime()).toBeGreaterThan(Date.now() + 10 * 60_000);
+    expect(joinedBody.emailSent).toBe(false);
     const again = (await (await young.post("/api/crews/join", { data: { ...youngPayload, slotId: coffee } })).json()) as { seat: { id: string } };
     expect(again.seat.id).toBe(joinedBody.seat.id);
 
@@ -1180,19 +1200,57 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     expect(full.status()).toBe(409);
     expect(((await full.json()) as { code: string }).code).toBe("SLOT_FULL");
 
+    // Paying: only for your own seat, and a payment can't be pinned on another seat
+    expect((await anon.post(`/api/crews/seats/${joinedBody.seat.id}/checkout`)).status()).toBe(401);
+    expect((await rest[3].post(`/api/crews/seats/${joinedBody.seat.id}/checkout`)).status()).toBe(404);
+    expect((await rest[3].post(`/api/crews/seats/${joinedBody.seat.id}/verify`, { data: {} })).status()).toBe(404);
+    const checkout = (await (await young.post(`/api/crews/seats/${joinedBody.seat.id}/checkout`)).json()) as { checkoutUrl: string };
+    expect(checkout.checkoutUrl).toMatch(new RegExp(`^/join\\?seat=${joinedBody.seat.id}&payment_id=e2e_pay_`));
+    const paymentId = new URL(checkout.checkoutUrl, "http://x").searchParams.get("payment_id")!;
+    // A failed payment leaves the seat held, to try again
+    const failed = (await (await young.post(`/api/crews/seats/${joinedBody.seat.id}/verify`, { data: { paymentId: `e2e_fail_${joinedBody.seat.id}_1` } })).json()) as { outcome: string; seat: { status: string } };
+    expect(failed).toMatchObject({ outcome: "failed", seat: { status: "HELD" } });
+    const paid = (await (await young.post(`/api/crews/seats/${joinedBody.seat.id}/verify`, { data: { paymentId } })).json()) as { outcome: string; seat: { status: string; payment: unknown }; firstName: string };
+    expect(paid).toMatchObject({ outcome: "confirmed", firstName: "Kabir", seat: { status: "CONFIRMED", payment: { status: "PAID", amountInr: 1499 } } });
+    // Checking again (the webhook and the return both do) changes nothing
+    expect(((await (await young.post(`/api/crews/seats/${joinedBody.seat.id}/verify`, { data: { paymentId } })).json()) as { outcome: string }).outcome).toBe("confirmed");
+    const paidAgain = await young.post(`/api/crews/seats/${joinedBody.seat.id}/checkout`);
+    expect(paidAgain.status()).toBe(409);
+    expect(((await paidAgain.json()) as { code: string }).code).toBe("ALREADY_PAID");
+    // Asking for the same Saturday again keeps the paid seat
+    const rejoin = (await (await young.post("/api/crews/join", { data: { ...youngPayload, slotId: coffee } })).json()) as { seat: { id: string; status: string } };
+    expect(rejoin.seat).toMatchObject({ id: joinedBody.seat.id, status: "CONFIRMED" });
+
+    // Freeing a paid seat ten days out refunds it in full, and gives the place back
     expect((await rest[3].post(`/api/crews/seats/${joinedBody.seat.id}/cancel`)).status()).toBe(404);
-    const cancelled = (await (await young.post(`/api/crews/seats/${joinedBody.seat.id}/cancel`)).json()) as { seats: Array<{ status: string }> };
-    expect(cancelled.seats[0].status).toBe("CANCELLED");
+    const cancelled = (await (await young.post(`/api/crews/seats/${joinedBody.seat.id}/cancel`)).json()) as { seats: Array<{ status: string; payment: { status: string } }>; refund: string };
+    expect(cancelled.refund).toBe("started");
+    expect(cancelled.seats[0]).toMatchObject({ status: "CANCELLED", payment: { status: "REFUNDED" } });
     expect((await rest[3].post("/api/crews/join", { data: { ...crewPayload(), slotId: coffee } })).status()).toBe(200);
 
     // The roster: admins see who is coming, with contact details, to match tables by hand
     const roster = (await (await admin.get("/api/admin/crews")).json()) as {
-      slots: Array<{ id: string; people: Array<{ status: string; phone: string | null }> }>;
+      slots: Array<{ id: string; seatsLeft: number; people: Array<{ seatId: string; status: string; phone: string | null; payment: { status: string } | null }> }>;
       people: Array<{ email: string }>;
     };
     const coffeeRoster = roster.slots.find((x) => x.id === coffee)!;
-    expect(coffeeRoster.people.filter((p) => p.status === "REQUESTED")).toHaveLength(4);
+    expect(coffeeRoster.people.filter((p) => p.status === "HELD")).toHaveLength(4);
     expect(coffeeRoster.people.filter((p) => p.status === "CANCELLED")).toHaveLength(1);
+    expect(coffeeRoster.people.find((p) => p.status === "CANCELLED")!.payment).toMatchObject({ status: "REFUNDED" });
+    expect(coffeeRoster.seatsLeft).toBe(0);
+
+    // The team's full refund (we couldn't place someone): they pay, then an admin refunds them in full
+    const payer = rest[1];
+    const payerSeat = ((await (await payer.get("/api/crews/me")).json()) as { seats: Array<{ id: string }> }).seats[0];
+    const payerCheckout = (await (await payer.post(`/api/crews/seats/${payerSeat.id}/checkout`)).json()) as { checkoutUrl: string };
+    const payerPaymentId = new URL(payerCheckout.checkoutUrl, "http://x").searchParams.get("payment_id")!;
+    expect(((await (await payer.post(`/api/crews/seats/${payerSeat.id}/verify`, { data: { paymentId: payerPaymentId } })).json()) as { outcome: string }).outcome).toBe("confirmed");
+    expect((await young.post("/api/admin/crews", { data: { action: "REFUND_SEAT", seatId: payerSeat.id } })).status()).toBe(403);
+    const teamRefund = await admin.post("/api/admin/crews", { data: { action: "REFUND_SEAT", seatId: payerSeat.id } });
+    expect(teamRefund.status()).toBe(200);
+    expect(((await teamRefund.json()) as { refund: string }).refund).toBe("started");
+    const payerAfter = ((await (await payer.get("/api/crews/me")).json()) as { seats: Array<{ status: string; payment: { status: string } }> }).seats[0];
+    expect(payerAfter).toMatchObject({ status: "CANCELLED", payment: { status: "REFUNDED" } });
     expect(coffeeRoster.people[0].phone).toBe("+919876543210");
     expect(roster.people.some((p) => p.email === `e2e-crew-0-${RUN}@example.test`)).toBe(true);
 

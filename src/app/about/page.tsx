@@ -30,7 +30,7 @@ export default function AboutPage() {
         <ul>
           <li>You answer seven quick questions about how you like to spend a Saturday, and pick the areas you can get to.</li>
           <li>You pick a Saturday, or join the invite list for your areas.</li>
-          <li>We send you a secure payment link for your seat ({CREW_SEAT_PRICE_LABEL}, all taxes included). Your seat is confirmed once it&apos;s paid.</li>
+          <li>If you picked a Saturday, you pay for your seat ({CREW_SEAT_PRICE_LABEL}, all taxes included) on the last step. It&apos;s confirmed as soon as the payment goes through.</li>
           <li>We put crews of six together from everyone&apos;s answers, and a person checks every table.</li>
           <li>A day before, your crew&apos;s first names and the place arrive on WhatsApp and email.</li>
           <li>On the day, you meet at the venue. Everyone pays the venue for what they order.</li>

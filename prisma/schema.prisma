@@ -526,6 +526,8 @@ model MerchantLead {
 // guests pay the venue directly for what they order, so no payment fields live here.
 enum CrewSeatStatus {
   REQUESTED
+  /// Picked a Saturday and is paying: the place is kept for them until holdExpiresAt.
+  HELD
   CONFIRMED
   CANCELLED
   ATTENDED
@@ -566,15 +568,49 @@ model CrewSlot {
 }
 
 model CrewSeat {
-  id        String         @id @default(cuid())
-  slotId    String
-  slot      CrewSlot       @relation(fields: [slotId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status    CrewSeatStatus @default(REQUESTED)
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id                 String         @id @default(cuid())
+  slotId             String
+  slot               CrewSlot       @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status             CrewSeatStatus @default(REQUESTED)
+  /// While HELD: when the place goes back on sale if it hasn't been paid for.
+  holdExpiresAt      DateTime?
+  /// When the "your seat wasn't paid for" email went, so it goes once.
+  holdReminderSentAt DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  payments           CrewPayment[]
 
   @@unique([slotId, userId])
+  @@index([userId])
+}
+
+enum CrewPaymentStatus {
+  PENDING
+  PAID
+  REFUND_PENDING
+  REFUNDED
+  REFUND_FAILED
+}
+
+/// One Dodo checkout for one crew seat, and what became of it.
+model CrewPayment {
+  id                String            @id @default(cuid())
+  seatId            String
+  seat              CrewSeat          @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  userId            String
+  checkoutSessionId String?           @unique
+  paymentId         String?           @unique
+  amountInr         Int
+  status            CrewPaymentStatus @default(PENDING)
+  refundId          String?
+  refundReason      String?
+  paidAt            DateTime?
+  refundedAt        DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([seatId])
   @@index([userId])
 }

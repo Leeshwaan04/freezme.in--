@@ -4,7 +4,9 @@ import { CrewSeatStatus } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { CREW_AREAS, CREW_DRINKS_MIN_AGE, CREW_FORMATS, CREW_MIN_AGE } from "@/lib/crews/quiz";
-import { HOLDING_STATUSES, toSlotView } from "@/lib/crews/server";
+import { CrewPaymentError, refundSeatByTeam } from "@/lib/crews/payments";
+import { isHoldingSeat } from "@/lib/crews/rules";
+import { toSlotView } from "@/lib/crews/server";
 
 /** Admin only: every Saturday with its headcount, and everyone who joined, for matching by hand. */
 
@@ -20,6 +22,8 @@ const actionSchema = z.discriminatedUnion("action", [
     note: z.string().trim().max(140).optional(),
   }),
   z.object({ action: z.literal("SET_SLOT_OPEN"), slotId: z.string().min(1), isOpen: z.boolean() }),
+  /** Full refund by us: couldn't place them, or the Saturday was cancelled or moved. Frees the seat. */
+  z.object({ action: z.literal("REFUND_SEAT"), seatId: z.string().min(1) }),
   z.object({
     action: z.literal("SET_SEAT_STATUS"),
     seatId: z.string().min(1),
@@ -42,7 +46,14 @@ export async function GET() {
     const [slots, profiles] = await Promise.all([
       prisma.crewSlot.findMany({
         where: { startsAt: { gt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
-        include: { crewSeats: { include: { user: { select: { email: true, crewProfile: true } } } } },
+        include: {
+          crewSeats: {
+            include: {
+              user: { select: { email: true, crewProfile: true } },
+              payments: { where: { status: { not: "PENDING" } }, orderBy: { createdAt: "desc" }, take: 1 },
+            },
+          },
+        },
         orderBy: { startsAt: "asc" },
       }),
       prisma.crewProfile.findMany({
@@ -54,12 +65,14 @@ export async function GET() {
 
     return NextResponse.json({
       slots: slots.map((slot) => ({
-        ...toSlotView(slot, slot.crewSeats.filter((s) => HOLDING_STATUSES.includes(s.status)).length),
+        ...toSlotView(slot, slot.crewSeats.filter((s) => isHoldingSeat(s)).length),
         isOpen: slot.isOpen,
         seats: slot.seats,
         people: slot.crewSeats.map((seat) => ({
           seatId: seat.id,
           status: seat.status,
+          holdExpiresAt: seat.holdExpiresAt?.toISOString() ?? null,
+          payment: seat.payments[0] ? { status: seat.payments[0].status, amountInr: seat.payments[0].amountInr } : null,
           email: seat.user.email,
           firstName: seat.user.crewProfile?.firstName ?? null,
           gender: seat.user.crewProfile?.gender ?? null,
@@ -120,6 +133,19 @@ export async function POST(req: Request) {
     if (a.action === "SET_SLOT_OPEN") {
       await prisma.crewSlot.update({ where: { id: a.slotId }, data: { isOpen: a.isOpen } });
       return NextResponse.json({ ok: true });
+    }
+
+    if (a.action === "REFUND_SEAT") {
+      try {
+        const refund = await refundSeatByTeam(a.seatId);
+        if (refund === "failed") {
+          return NextResponse.json({ error: "Dodo didn't accept the refund. Refund it by hand in the Dodo dashboard." }, { status: 502 });
+        }
+        return NextResponse.json({ ok: true, refund });
+      } catch (err) {
+        if (err instanceof CrewPaymentError) return NextResponse.json({ error: err.message }, { status: err.status });
+        throw err;
+      }
     }
 
     await prisma.crewSeat.update({ where: { id: a.seatId }, data: { status: a.status as CrewSeatStatus } });

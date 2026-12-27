@@ -10,6 +10,8 @@ import { formatCrewTime, type CrewSeatStatusView, type CrewSlotView } from "@/li
 interface AdminSeatPerson {
   seatId: string;
   status: CrewSeatStatusView;
+  holdExpiresAt: string | null;
+  payment: { status: "PAID" | "REFUND_PENDING" | "REFUNDED" | "REFUND_FAILED"; amountInr: number } | null;
   email: string;
   firstName: string | null;
   gender: string | null;
@@ -48,7 +50,23 @@ type Load =
   | { status: "error"; message: string }
   | { status: "ready"; data: AdminCrewsResponse };
 
-const SEAT_STATUSES: CrewSeatStatusView[] = ["REQUESTED", "CONFIRMED", "CANCELLED", "ATTENDED", "NO_SHOW"];
+const SEAT_STATUSES: CrewSeatStatusView[] = ["REQUESTED", "HELD", "CONFIRMED", "CANCELLED", "ATTENDED", "NO_SHOW"];
+
+const PAYMENT_LABEL: Record<NonNullable<AdminSeatPerson["payment"]>["status"], string> = {
+  PAID: "Paid",
+  REFUND_PENDING: "Refund on its way",
+  REFUNDED: "Refunded",
+  REFUND_FAILED: "Refund failed: refund by hand in Dodo",
+};
+
+/** "Paid ₹1,499", "Held, not paid", "Not paid". */
+function paymentText(p: AdminSeatPerson): string {
+  if (p.payment) return `${PAYMENT_LABEL[p.payment.status]} \u20b9${p.payment.amountInr.toLocaleString("en-IN")}`;
+  if (p.status === "HELD") {
+    return p.holdExpiresAt && new Date(p.holdExpiresAt).getTime() > Date.now() ? "Held, paying now" : "Not paid; hold ran out";
+  }
+  return "Not paid";
+}
 
 const cell = "border border-border-archival px-2 py-1.5 text-left align-top";
 
@@ -117,6 +135,7 @@ function Console() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
+  const [refundAsk, setRefundAsk] = useState<string | null>(null);
 
   const [date, setDate] = useState("");
   const [time, setTime] = useState("11:00");
@@ -342,7 +361,7 @@ function Console() {
                   <p className="mt-3 text-sm text-ink-muted">Nobody yet.</p>
                 ) : (
                   <div className="mt-3 overflow-x-auto">
-                    <table className="w-full min-w-[640px] border-collapse text-sm">
+                    <table className="w-full min-w-[760px] border-collapse text-sm">
                       <thead className="bg-sand text-xs text-ink-muted">
                         <tr>
                           <th className={cell}>First name</th>
@@ -350,6 +369,7 @@ function Console() {
                           <th className={cell}>Phone</th>
                           <th className={cell}>Gender</th>
                           <th className={cell}>Born</th>
+                          <th className={cell}>Payment</th>
                           <th className={cell}>Status</th>
                         </tr>
                       </thead>
@@ -361,6 +381,41 @@ function Console() {
                             <td className={`${cell} font-mono-data`}>{p.phone ?? "—"}</td>
                             <td className={cell}>{p.gender ? labelFor(CREW_GENDERS, p.gender) : "—"}</td>
                             <td className={`${cell} font-mono-data`}>{p.birthYear ?? "—"}</td>
+                            <td
+                              className={`${cell} ${p.payment?.status === "REFUND_FAILED" ? "font-semibold text-terracotta-strong" : p.payment?.status === "PAID" ? "text-sage" : ""}`}
+                            >
+                              {paymentText(p)}
+                              {p.payment?.status === "PAID" &&
+                                (refundAsk === p.seatId ? (
+                                  <span className="mt-1 flex flex-wrap gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={saving === `refund-${p.seatId}`}
+                                      onClick={() =>
+                                        void act(
+                                          `refund-${p.seatId}`,
+                                          { action: "REFUND_SEAT", seatId: p.seatId },
+                                          "Seat freed and a full refund started."
+                                        ).then(() => setRefundAsk(null))
+                                      }
+                                      className="min-h-8 bg-ink px-2 text-xs font-semibold text-canvas disabled:opacity-60"
+                                    >
+                                      Yes, refund in full
+                                    </button>
+                                    <button type="button" onClick={() => setRefundAsk(null)} className="min-h-8 px-1 text-xs underline">
+                                      Keep
+                                    </button>
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setRefundAsk(p.seatId)}
+                                    className="mt-1 block min-h-8 text-xs font-semibold text-ink underline underline-offset-2"
+                                  >
+                                    Refund
+                                  </button>
+                                ))}
+                            </td>
                             <td className={cell}>
                               <select
                                 aria-label={`Seat status for ${p.firstName ?? p.email}`}
@@ -376,7 +431,8 @@ function Console() {
                                 className="h-8 border border-border-archival bg-surface px-1 text-xs"
                               >
                                 {SEAT_STATUSES.map((s) => (
-                                  <option key={s} value={s}>
+                                  // A hold only comes from someone paying, never from here
+                                  <option key={s} value={s} disabled={s === "HELD"}>
                                     {s}
                                   </option>
                                 ))}
@@ -464,7 +520,7 @@ export function AdminCrews() {
         </Link>
         <h1 className="font-serif-display text-4xl text-ink sm:text-5xl">Crews</h1>
         <p className="text-sm text-ink-muted">
-          Open Saturdays, see who asked for a seat, set seat status after matching, and download everyone who joined.
+          Open Saturdays, see who paid for a seat, set seat status after the day, and download everyone who joined. Paid seats confirm themselves; refunds go back automatically.
         </p>
       </div>
 

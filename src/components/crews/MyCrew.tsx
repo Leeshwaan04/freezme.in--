@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Loader2, RotateCcw } from "lucide-react";
+import { ArrowRight, Loader2, Lock, RotateCcw } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { QuizButton } from "@/components/crews/QuizButton";
 import { ShareInvite } from "@/components/crews/ShareInvite";
@@ -10,18 +10,44 @@ import { TableOfSix } from "@/components/crews/TableOfSix";
 import { joinLabels, splitCrewTime } from "@/components/crews/format";
 import { CREW_REFUND_CUTOFF_HOURS, CREW_SEAT_PRICE_LABEL } from "@/lib/crews/pricing";
 import { CREW_AREAS, CREW_FORMATS, labelFor } from "@/lib/crews/quiz";
-import type { CrewMeResponse, CrewSeatStatusView, CrewSeatView } from "@/lib/crews/types";
+import type { CrewCancelResponse, CrewCheckoutResponse, CrewErrorResponse, CrewMeResponse, CrewSeatView } from "@/lib/crews/types";
 
-const STATUS: Record<CrewSeatStatusView, { label: string; dot: string; text: string }> = {
-  REQUESTED: {
-    label: "Seat asked for \u2014 we\u2019ll send a payment link; your seat is confirmed once it\u2019s paid",
-    dot: "bg-saffron",
-    text: "text-ink",
-  },
-  CONFIRMED: { label: "Confirmed", dot: "bg-sage", text: "text-sage font-semibold" },
-  CANCELLED: { label: "Cancelled", dot: "bg-ink-muted/40", text: "text-ink-muted" },
-  ATTENDED: { label: "You went", dot: "bg-ink", text: "text-ink" },
-  NO_SHOW: { label: "Missed", dot: "bg-ink-muted", text: "text-ink-muted" },
+type StatusLook = { label: string; dot: string; text: string };
+
+const WAITING: StatusLook = { label: "", dot: "bg-saffron", text: "text-ink" };
+const MUTED: StatusLook = { label: "", dot: "bg-ink-muted/40", text: "text-ink-muted" };
+
+/** What to say about a seat, including what happened to the money. */
+function statusOf(seat: CrewSeatView, now: number): StatusLook {
+  const paidLabel = `paid ${CREW_SEAT_PRICE_LABEL}`;
+  switch (seat.status) {
+    case "HELD": {
+      const until = seat.holdExpiresAt ? new Date(seat.holdExpiresAt).getTime() : 0;
+      return until > now
+        ? { ...WAITING, label: "Not paid yet \u2014 we\u2019re holding it for you for a few minutes" }
+        : { ...WAITING, label: "Not paid yet \u2014 the hold ran out, so the seat is free for others" };
+    }
+    case "REQUESTED":
+      return { ...WAITING, label: "Not paid yet" };
+    case "CONFIRMED":
+      return { label: seat.payment?.status === "PAID" ? `Confirmed \u00b7 ${paidLabel}` : "Confirmed", dot: "bg-sage", text: "text-sage font-semibold" };
+    case "CANCELLED":
+      if (seat.payment?.status === "REFUNDED") return { ...MUTED, label: `Cancelled \u00b7 ${CREW_SEAT_PRICE_LABEL} refunded` };
+      if (seat.payment?.status === "REFUND_PENDING") return { ...MUTED, label: `Cancelled \u00b7 refund of ${CREW_SEAT_PRICE_LABEL} on its way` };
+      if (seat.payment?.status === "REFUND_FAILED") return { ...MUTED, label: "Cancelled \u00b7 we\u2019re sorting out your refund and will email you" };
+      return { ...MUTED, label: "Cancelled" };
+    case "ATTENDED":
+      return { label: "You went", dot: "bg-ink", text: "text-ink" };
+    default:
+      return { label: "Missed", dot: "bg-ink-muted", text: "text-ink-muted" };
+  }
+}
+
+const FREED: Record<CrewCancelResponse["refund"], string> = {
+  started: `Your seat is free for someone else. Your refund of ${CREW_SEAT_PRICE_LABEL} is on its way to the account you paid from.`,
+  too_late: `Your seat is free for someone else. It was less than ${CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, so it isn\u2019t refunded.`,
+  failed: "Your seat is free for someone else. We couldn\u2019t start your refund automatically; we\u2019ll sort it out and email you.",
+  none: "Your seat is free for someone else. Thanks for letting us know.",
 };
 
 type Load =
@@ -85,23 +111,32 @@ function SeatRow({
   confirming,
   cancelling,
   error,
+  paying,
+  payError,
   onAsk,
   onKeep,
   onCancel,
+  onPay,
 }: {
   seat: CrewSeatView;
   loadedAt: number;
   confirming: boolean;
   cancelling: boolean;
   error: string | null;
+  paying: boolean;
+  payError: string | null;
   onAsk: () => void;
   onKeep: () => void;
   onCancel: () => void;
+  onPay: () => void;
 }) {
   const { day, time } = splitCrewTime(seat.slot.startsAt);
-  const status = STATUS[seat.status];
-  const canCancel =
-    (seat.status === "REQUESTED" || seat.status === "CONFIRMED") && new Date(seat.slot.startsAt).getTime() > loadedAt;
+  const status = statusOf(seat, loadedAt);
+  const upcoming = new Date(seat.slot.startsAt).getTime() > loadedAt;
+  const unpaid = seat.status === "HELD" || seat.status === "REQUESTED";
+  const canCancel = (unpaid || seat.status === "CONFIRMED") && upcoming;
+  const paidSeat = seat.status === "CONFIRMED" && seat.payment?.status === "PAID";
+  const refundable = new Date(seat.slot.startsAt).getTime() - loadedAt >= CREW_REFUND_CUTOFF_HOURS * 60 * 60 * 1000;
 
   return (
     <li className="border-b border-border-archival py-6">
@@ -126,6 +161,29 @@ function SeatRow({
             {status.label}
           </p>
 
+          {unpaid && upcoming && !confirming && (
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={onPay}
+                disabled={paying}
+                className="inline-flex h-11 items-center gap-2 bg-terracotta-strong px-5 text-sm font-semibold text-white transition-colors hover:bg-terracotta-hover disabled:opacity-60"
+              >
+                {paying ? (
+                  <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                ) : (
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                )}
+                Pay {CREW_SEAT_PRICE_LABEL} to confirm
+              </button>
+              {payError && (
+                <p role="alert" className="mt-3 text-sm font-medium text-terracotta-strong">
+                  {payError}
+                </p>
+              )}
+            </div>
+          )}
+
           {canCancel && !confirming && (
             <button
               type="button"
@@ -142,8 +200,11 @@ function SeatRow({
                 Free your seat on {day} so someone else can have it?
               </p>
               <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                If you&rsquo;ve paid and it&rsquo;s at least {CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, we refund
-                your {CREW_SEAT_PRICE_LABEL} in full. Closer to the day, the seat can&rsquo;t be refunded.
+                {!paidSeat
+                  ? "You haven\u2019t paid for it, so there\u2019s nothing to refund."
+                  : refundable
+                    ? `It\u2019s at least ${CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, so we refund your ${CREW_SEAT_PRICE_LABEL} in full.`
+                    : `It\u2019s less than ${CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, so the seat can\u2019t be refunded.`}
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
@@ -184,6 +245,8 @@ function CrewView({ firstNameFallback }: { firstNameFallback: string }) {
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [paying, setPaying] = useState<string | null>(null);
+  const [payError, setPayError] = useState<{ seatId: string; message: string } | null>(null);
 
   const fetchMe = useCallback(
     async (signal?: AbortSignal): Promise<Load | null> => {
@@ -217,7 +280,7 @@ function CrewView({ firstNameFallback }: { firstNameFallback: string }) {
     setCancelError(null);
     try {
       const res = await fetch(`/api/crews/seats/${encodeURIComponent(seatId)}/cancel`, { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as { seats?: CrewSeatView[]; error?: string };
+      const data = (await res.json().catch(() => ({}))) as Partial<CrewCancelResponse> & { error?: string };
       if (!res.ok || !data.seats) {
         setCancelError(data.error || "Couldn\u2019t free your seat right now. Please try again.");
         return;
@@ -225,12 +288,34 @@ function CrewView({ firstNameFallback }: { firstNameFallback: string }) {
       const seats = data.seats;
       setLoad((l) => (l.status === "ready" ? { ...l, data: { ...l.data, seats }, loadedAt: Date.now() } : l));
       setConfirming(null);
-      setNotice("Your seat is free for someone else. Thanks for letting us know.");
+      setNotice(FREED[data.refund ?? "none"]);
     } catch {
       setCancelError("We couldn\u2019t reach Freezme. Check your connection and try again.");
     } finally {
       setCancelling(null);
     }
+  }
+
+  async function paySeat(seatId: string) {
+    setPaying(seatId);
+    setPayError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/crews/seats/${encodeURIComponent(seatId)}/checkout`, { method: "POST" });
+      const data = (await res.json().catch(() => null)) as CrewCheckoutResponse | CrewErrorResponse | null;
+      if (res.ok && data && "checkoutUrl" in data) {
+        // Dodo's checkout brings the person back to /join, which confirms the seat
+        window.location.assign(data.checkoutUrl);
+        return;
+      }
+      setPayError({
+        seatId,
+        message: data && "error" in data ? data.error : "We couldn\u2019t open the payment just now. Please try again.",
+      });
+    } catch {
+      setPayError({ seatId, message: "We couldn\u2019t reach Freezme. Check your connection and try again." });
+    }
+    setPaying(null);
   }
 
   if (load.status === "loading") return <LoadingView />;
@@ -319,6 +404,9 @@ function CrewView({ firstNameFallback }: { firstNameFallback: string }) {
                   }}
                   onKeep={() => setConfirming(null)}
                   onCancel={() => void cancelSeat(seat.id)}
+                  paying={paying === seat.id}
+                  payError={payError?.seatId === seat.id ? payError.message : null}
+                  onPay={() => void paySeat(seat.id)}
                 />
               ))}
             </ul>
