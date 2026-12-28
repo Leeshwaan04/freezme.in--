@@ -33,4 +33,4 @@ export function getLegalDetails(): LegalDetails {
 }
 
 /** Shown on all three policy pages; change it whenever their wording changes. */
-export const LEGAL_LAST_UPDATED = "26 December 2026";
+export const LEGAL_LAST_UPDATED = "28 December 2026";

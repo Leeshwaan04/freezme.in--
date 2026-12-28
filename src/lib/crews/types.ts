@@ -16,9 +16,12 @@ export interface CrewSlotView {
 }
 
 export interface CrewSeatPaymentView {
-  status: "PAID" | "REFUND_PENDING" | "REFUNDED" | "REFUND_FAILED";
+  status: CrewSeatPaymentStatusView;
   amountInr: number;
 }
+
+/** REFUND_REQUESTED waits for an admin to approve it; REFUND_DECLINED means an admin said no. */
+export type CrewSeatPaymentStatusView = "PAID" | "REFUND_REQUESTED" | "REFUND_DECLINED" | "REFUND_PENDING" | "REFUNDED" | "REFUND_FAILED";
 
 export interface CrewSeatView {
   id: string;
@@ -61,7 +64,8 @@ export interface CrewCheckoutResponse {
   checkoutUrl: string;
 }
 
-export type CrewPaymentOutcome = "confirmed" | "pending" | "failed" | "refunded";
+/** not_placed: the payment arrived after the Saturday filled up; the refund waits for an admin to approve it. */
+export type CrewPaymentOutcome = "confirmed" | "pending" | "failed" | "not_placed";
 
 export interface CrewVerifyResponse {
   outcome: CrewPaymentOutcome;
@@ -76,8 +80,8 @@ export interface CrewVerifyResponse {
 export interface CrewCancelResponse {
   ok: true;
   seats: CrewSeatView[];
-  /** What happened to the money: "started" (refund on its way), "too_late", "failed" or "none" (nothing was paid). */
-  refund: "started" | "too_late" | "failed" | "none";
+  /** What happened to the money: "requested" (refund waits for an admin to approve it), "too_late" or "none" (nothing was paid). */
+  refund: "requested" | "too_late" | "none";
 }
 
 export interface CrewErrorResponse {

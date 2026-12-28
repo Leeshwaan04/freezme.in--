@@ -76,7 +76,8 @@ export default function PricingPage() {
         <p>
           Full refund if we can&apos;t place you in a crew, if we cancel or move the Saturday, or if you cancel from your
           crew page at least {CREW_REFUND_CUTOFF_HOURS} hours before it starts. After that, the seat can&apos;t be
-          refunded. Details are in the <Link href="/refund-policy">cancellation &amp; refund policy</Link>.
+          refunded. Our team approves each refund, then it goes back to the account you paid from. Details are in the{" "}
+          <Link href="/refund-policy">cancellation &amp; refund policy</Link>.
         </p>
       </section>
 

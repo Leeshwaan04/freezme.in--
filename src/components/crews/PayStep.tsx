@@ -68,8 +68,8 @@ export function PayStep({ seat, notice }: { seat: CrewSeatView; notice: string |
         </li>
         <li className="pl-[1.625rem]">Your seat is confirmed as soon as the payment goes through.</li>
         <li className="pl-[1.625rem]">
-          Can&rsquo;t make it? Free your seat at least {CREW_REFUND_CUTOFF_HOURS} hours before the Saturday and we refund the{" "}
-          {CREW_SEAT_PRICE_LABEL} in full.
+          Can&rsquo;t make it? Free your seat at least {CREW_REFUND_CUTOFF_HOURS} hours before the Saturday and the{" "}
+          {CREW_SEAT_PRICE_LABEL} is refunded in full once our team approves it.
         </li>
       </ul>
     </div>

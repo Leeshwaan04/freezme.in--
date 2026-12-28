@@ -1029,8 +1029,9 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     guards.assertClean();
   });
 
-  test("joining a crew: quiz, a Saturday, about you, email code, pay, done; My crew frees the seat and refunds it", async ({ page, browser, baseURL }) => {
-    const admin = (await browser.newContext({ baseURL })).request;
+  test("joining a crew: quiz, a Saturday, about you, email code, pay, done; My crew frees the seat; an admin approves the refund", async ({ page, browser, baseURL }) => {
+    const adminContext = await browser.newContext({ baseURL });
+    const admin = adminContext.request;
     await apiSignIn(admin, ADMIN_EMAIL);
     const created = await admin.post("/api/admin/crews", {
       data: { action: "CREATE_SLOT", startsAt: mumbaiTimeInDays(11, "11:00"), area: "bandra-khar", format: "coffee", seats: 24, note: `e2e-ui ${RUN}` },
@@ -1102,12 +1103,27 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Hello, Meera/);
     await expect(page.getByText("Confirmed · paid ₹1,499")).toBeVisible();
     await page.getByRole("button", { name: /I can.t make it/ }).click();
-    // Eleven days out: freeing the seat refunds it in full
-    await expect(page.getByText(/so we refund your ₹1,499 in full/)).toBeVisible();
+    // Eleven days out: freeing the seat earns a full refund, which waits for an admin to approve it
+    await expect(page.getByText(/so your ₹1,499 is refunded in full once our team approves it/)).toBeVisible();
     await page.getByRole("button", { name: "Yes, free my seat" }).click();
-    await expect(page.getByText(/Your refund of ₹1,499 is on its way/)).toBeVisible();
-    await expect(page.getByText("Cancelled · ₹1,499 refunded")).toBeVisible();
+    await expect(page.getByText(/Your refund of ₹1,499 is with our team/)).toBeVisible();
+    await expect(page.getByText("Cancelled · refund of ₹1,499 waiting for our team to approve it")).toBeVisible();
     await expect(page.getByRole("link", { name: "My crew" }).first()).toBeVisible();
+
+    // The admin crews page lists it under "Refunds to approve"; approving asks once more, then sends it
+    const adminPage = await adminContext.newPage();
+    await adminPage.goto("/admin/crews", { waitUntil: "networkidle" });
+    const request = adminPage.getByRole("listitem").filter({ hasText: email });
+    await expect(request).toContainText("Freed their seat 48+ hours before");
+    await expect(request).toContainText("₹1,499");
+    await request.getByRole("button", { name: "Approve refund" }).click();
+    await request.getByRole("button", { name: "Yes, refund ₹1,499" }).click();
+    await expect(adminPage.getByText("Refund of ₹1,499 approved and sent to Dodo.")).toBeVisible();
+    await expect(adminPage.getByRole("listitem").filter({ hasText: email })).toHaveCount(0);
+    await adminPage.close();
+
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.getByText("Cancelled · ₹1,499 refunded")).toBeVisible();
 
     expect((await admin.post("/api/admin/crews", { data: { action: "SET_SLOT_OPEN", slotId, isOpen: false } })).status()).toBe(200);
     guards.assertClean();
@@ -1221,25 +1237,58 @@ test.describe("Real-product guarantees (desktop, sequential)", () => {
     const rejoin = (await (await young.post("/api/crews/join", { data: { ...youngPayload, slotId: coffee } })).json()) as { seat: { id: string; status: string } };
     expect(rejoin.seat).toMatchObject({ id: joinedBody.seat.id, status: "CONFIRMED" });
 
-    // Freeing a paid seat ten days out refunds it in full, and gives the place back
+    // Freeing a paid seat ten days out gives the place back and asks for a full refund; nothing goes out yet
     expect((await rest[3].post(`/api/crews/seats/${joinedBody.seat.id}/cancel`)).status()).toBe(404);
     const cancelled = (await (await young.post(`/api/crews/seats/${joinedBody.seat.id}/cancel`)).json()) as { seats: Array<{ status: string; payment: { status: string } }>; refund: string };
-    expect(cancelled.refund).toBe("started");
-    expect(cancelled.seats[0]).toMatchObject({ status: "CANCELLED", payment: { status: "REFUNDED" } });
+    expect(cancelled.refund).toBe("requested");
+    expect(cancelled.seats[0]).toMatchObject({ status: "CANCELLED", payment: { status: "REFUND_REQUESTED" } });
     expect((await rest[3].post("/api/crews/join", { data: { ...crewPayload(), slotId: coffee } })).status()).toBe(200);
 
-    // The roster: admins see who is coming, with contact details, to match tables by hand
-    const roster = (await (await admin.get("/api/admin/crews")).json()) as {
+    // The roster: admins see who is coming, with contact details, to match tables by hand, and the refunds waiting
+    type Roster = {
+      refundRequests: Array<{ paymentRowId: string; email: string; why: string; amountInr: number; slot: { id: string } }>;
       slots: Array<{ id: string; seatsLeft: number; people: Array<{ seatId: string; status: string; phone: string | null; payment: { status: string } | null }> }>;
       people: Array<{ email: string }>;
     };
+    const roster = (await (await admin.get("/api/admin/crews")).json()) as Roster;
     const coffeeRoster = roster.slots.find((x) => x.id === coffee)!;
     expect(coffeeRoster.people.filter((p) => p.status === "HELD")).toHaveLength(4);
     expect(coffeeRoster.people.filter((p) => p.status === "CANCELLED")).toHaveLength(1);
-    expect(coffeeRoster.people.find((p) => p.status === "CANCELLED")!.payment).toMatchObject({ status: "REFUNDED" });
+    expect(coffeeRoster.people.find((p) => p.status === "CANCELLED")!.payment).toMatchObject({ status: "REFUND_REQUESTED" });
     expect(coffeeRoster.seatsLeft).toBe(0);
+    const waiting = roster.refundRequests.filter((r) => r.slot.id === coffee);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).toMatchObject({ why: "cancelled", amountInr: 1499 });
 
-    // The team's full refund (we couldn't place someone): they pay, then an admin refunds them in full
+    // Only an admin decides: a member can't approve, and approving twice refunds once
+    expect((await young.post("/api/admin/crews", { data: { action: "APPROVE_REFUND", paymentRowId: waiting[0].paymentRowId } })).status()).toBe(403);
+    const approved = await admin.post("/api/admin/crews", { data: { action: "APPROVE_REFUND", paymentRowId: waiting[0].paymentRowId } });
+    expect(approved.status()).toBe(200);
+    expect(((await approved.json()) as { refund: string }).refund).toBe("started");
+    expect((await admin.post("/api/admin/crews", { data: { action: "APPROVE_REFUND", paymentRowId: waiting[0].paymentRowId } })).status()).toBe(409);
+    expect((await admin.post("/api/admin/crews", { data: { action: "DECLINE_REFUND", paymentRowId: waiting[0].paymentRowId } })).status()).toBe(409);
+    const youngAfter = ((await (await young.get("/api/crews/me")).json()) as { seats: Array<{ status: string; payment: { status: string } }> }).seats[0];
+    expect(youngAfter).toMatchObject({ status: "CANCELLED", payment: { status: "REFUNDED" } });
+    const rosterAfter = (await (await admin.get("/api/admin/crews")).json()) as Roster;
+    expect(rosterAfter.refundRequests.filter((r) => r.slot.id === coffee)).toHaveLength(0);
+
+    // A declined request keeps the money paid; the team can still refund it later from the roster
+    const decliner = rest[2];
+    const declinerSeat = ((await (await decliner.get("/api/crews/me")).json()) as { seats: Array<{ id: string }> }).seats[0];
+    const declinerCheckout = (await (await decliner.post(`/api/crews/seats/${declinerSeat.id}/checkout`)).json()) as { checkoutUrl: string };
+    const declinerPaymentId = new URL(declinerCheckout.checkoutUrl, "http://x").searchParams.get("payment_id")!;
+    expect(((await (await decliner.post(`/api/crews/seats/${declinerSeat.id}/verify`, { data: { paymentId: declinerPaymentId } })).json()) as { outcome: string }).outcome).toBe("confirmed");
+    expect(((await (await decliner.post(`/api/crews/seats/${declinerSeat.id}/cancel`)).json()) as { refund: string }).refund).toBe("requested");
+    const toDecline = ((await (await admin.get("/api/admin/crews")).json()) as Roster).refundRequests.find((r) => r.slot.id === coffee)!;
+    expect((await young.post("/api/admin/crews", { data: { action: "DECLINE_REFUND", paymentRowId: toDecline.paymentRowId } })).status()).toBe(403);
+    const declined = await admin.post("/api/admin/crews", { data: { action: "DECLINE_REFUND", paymentRowId: toDecline.paymentRowId } });
+    expect(((await declined.json()) as { refund: string }).refund).toBe("declined");
+    expect(((await (await decliner.get("/api/crews/me")).json()) as { seats: Array<{ payment: { status: string } }> }).seats[0].payment).toMatchObject({ status: "REFUND_DECLINED" });
+    expect((await admin.post("/api/admin/crews", { data: { action: "APPROVE_REFUND", paymentRowId: toDecline.paymentRowId } })).status()).toBe(409);
+    expect(((await (await admin.post("/api/admin/crews", { data: { action: "REFUND_SEAT", seatId: declinerSeat.id } })).json()) as { refund: string }).refund).toBe("started");
+    expect(((await (await decliner.get("/api/crews/me")).json()) as { seats: Array<{ payment: { status: string } }> }).seats[0].payment).toMatchObject({ status: "REFUNDED" });
+
+    // The team's own full refund (we couldn't place someone): pressing it is the admin's approval
     const payer = rest[1];
     const payerSeat = ((await (await payer.get("/api/crews/me")).json()) as { seats: Array<{ id: string }> }).seats[0];
     const payerCheckout = (await (await payer.post(`/api/crews/seats/${payerSeat.id}/checkout`)).json()) as { checkoutUrl: string };

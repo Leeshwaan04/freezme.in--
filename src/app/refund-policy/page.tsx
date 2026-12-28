@@ -33,11 +33,12 @@ export default function RefundPolicyPage() {
           <li>We cancel the Saturday, or move it and the new date doesn&apos;t suit you: full refund.</li>
           <li>You cancel from your crew page at least {CREW_REFUND_CUTOFF_HOURS} hours before the Saturday starts: full refund.</li>
           <li>You cancel later than that, or don&apos;t come: no refund, because the seat was reserved for you and the table planned around you.</li>
-          <li>Your payment arrives after the Saturday has filled up: full refund, automatically.</li>
+          <li>Your payment arrives after the Saturday has filled up: full refund.</li>
         </ul>
         <p>
           While you pay, we hold your seat for a few minutes. If the payment doesn&apos;t go through, nothing is charged
-          and the seat goes back on sale. Refunds go back to the account you paid from, through Dodo Payments.
+          and the seat goes back on sale. Our team checks and approves every crew refund before it goes out, and we
+          email you once it&apos;s approved. Refunds go back to the account you paid from, through Dodo Payments.
         </p>
         <p>
           What you order at the venue is paid to the venue, and its own terms apply. If you can&apos;t make it, tell us

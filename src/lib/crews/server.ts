@@ -151,7 +151,7 @@ export function crewSeatPaidEmailHtml(params: {
     `You're coming to ${seatLine(params.seat, params.whenLabel)}.`,
     `Paid: <strong>${CREW_SEAT_PRICE_LABEL}</strong>, all taxes included. Payment reference: ${escapeHtml(params.paymentId)}. Your bank or card statement may show Dodo Payments, who process the payment for us.`,
     WHAT_NEXT,
-    `Can't make it? Free your seat from <a href="${params.siteUrl}/my-crew" style="color:#D94E28;">your crew page</a>. At least ${CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, we refund the ${CREW_SEAT_PRICE_LABEL} in full.`,
+    `Can't make it? Free your seat from <a href="${params.siteUrl}/my-crew" style="color:#D94E28;">your crew page</a>. At least ${CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, the ${CREW_SEAT_PRICE_LABEL} is refunded in full once our team approves it.`,
   ]);
 }
 
@@ -163,21 +163,43 @@ export function crewSeatUnpaidEmailHtml(params: { firstName: string; seat: CrewS
   ]);
 }
 
-/** Sent when a crew seat's payment is refunded. */
+export type CrewRefundWhy = "cancelled" | "no_place" | "by_us";
+
+/**
+ * Emails about a crew seat's refund. Every refund waits for an admin to approve it:
+ * "requested" when it's due, "started" once approved, "declined" if an admin says no.
+ */
 export function crewSeatRefundEmailHtml(params: {
   firstName: string;
   seat: CrewSeatView;
   whenLabel: string;
-  why: "cancelled" | "no_place" | "by_us";
+  why: CrewRefundWhy;
+  stage: "requested" | "started" | "declined";
+  supportEmail: string;
 }): string {
-  const first =
+  const where = seatLine(params.seat, params.whenLabel);
+  const name = escapeHtml(params.firstName);
+  const support = `<a href="mailto:${escapeHtml(params.supportEmail)}" style="color:#D94E28;">${escapeHtml(params.supportEmail)}</a>`;
+  if (params.stage === "declined") {
+    return emailShell(`About your refund, ${name}.`, [
+      `We looked at the refund for your seat at ${where} and couldn't approve it, so the ${CREW_SEAT_PRICE_LABEL} stays paid.`,
+      `If you think that's a mistake, write to us at ${support} and we'll look again.`,
+    ]);
+  }
+  const what =
     params.why === "cancelled"
-      ? `You freed your seat at ${seatLine(params.seat, params.whenLabel)}, at least ${CREW_REFUND_CUTOFF_HOURS} hours before, so we're refunding your ${CREW_SEAT_PRICE_LABEL} in full.`
+      ? `You freed your seat at ${where} at least ${CREW_REFUND_CUTOFF_HOURS} hours before, so your ${CREW_SEAT_PRICE_LABEL} is refunded in full.`
       : params.why === "no_place"
-        ? `Your payment for ${seatLine(params.seat, params.whenLabel)} came through after the Saturday had filled up, so we couldn't keep a seat for you. We're refunding your ${CREW_SEAT_PRICE_LABEL} in full.`
-        : `We're sorry: we couldn't keep your seat at ${seatLine(params.seat, params.whenLabel)}. We're refunding your ${CREW_SEAT_PRICE_LABEL} in full.`;
-  return emailShell(`Your refund is on its way, ${escapeHtml(params.firstName)}.`, [
-    first,
-    "Dodo Payments sends it back to the account you paid from.",
+        ? `Your payment for ${where} came through after the Saturday had filled up, so we couldn't keep a seat for you. Your ${CREW_SEAT_PRICE_LABEL} is refunded in full.`
+        : `We're sorry: we couldn't keep your seat at ${where}. Your ${CREW_SEAT_PRICE_LABEL} is refunded in full.`;
+  if (params.stage === "requested") {
+    return emailShell(`Your refund is with our team, ${name}.`, [
+      what,
+      "Our team approves every refund before it goes out. We'll email you again once it's on its way back to the account you paid from.",
+    ]);
+  }
+  return emailShell(`Your refund is on its way, ${name}.`, [
+    what,
+    "Our team has approved it, and Dodo Payments is sending it back to the account you paid from.",
   ]);
 }

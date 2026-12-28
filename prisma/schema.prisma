@@ -589,6 +589,10 @@ model CrewSeat {
 enum CrewPaymentStatus {
   PENDING
   PAID
+  /// A refund is due (seat freed in time, or no place left) and waits for an admin to approve it
+  REFUND_REQUESTED
+  /// An admin declined the refund request; the money stays paid
+  REFUND_DECLINED
   REFUND_PENDING
   REFUNDED
   REFUND_FAILED
@@ -606,6 +610,10 @@ model CrewPayment {
   status            CrewPaymentStatus @default(PENDING)
   refundId          String?
   refundReason      String?
+  refundRequestedAt DateTime?
+  /// When an admin approved or declined the refund, and which admin (their email)
+  refundDecidedAt   DateTime?
+  refundDecidedBy   String?
   paidAt            DateTime?
   refundedAt        DateTime?
   createdAt         DateTime          @default(now())
@@ -613,4 +621,5 @@ model CrewPayment {
 
   @@index([seatId])
   @@index([userId])
+  @@index([status])
 }

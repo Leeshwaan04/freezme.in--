@@ -5,13 +5,13 @@ import Link from "next/link";
 import { ArrowLeft, Download, Loader2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { CREW_AREAS, CREW_FORMATS, CREW_GENDERS, CREW_QUESTIONS, labelFor } from "@/lib/crews/quiz";
-import { formatCrewTime, type CrewSeatStatusView, type CrewSlotView } from "@/lib/crews/types";
+import { formatCrewTime, type CrewSeatPaymentStatusView, type CrewSeatStatusView, type CrewSlotView } from "@/lib/crews/types";
 
 interface AdminSeatPerson {
   seatId: string;
   status: CrewSeatStatusView;
   holdExpiresAt: string | null;
-  payment: { status: "PAID" | "REFUND_PENDING" | "REFUNDED" | "REFUND_FAILED"; amountInr: number } | null;
+  payment: { status: CrewSeatPaymentStatusView; amountInr: number } | null;
   email: string;
   firstName: string | null;
   gender: string | null;
@@ -39,9 +39,45 @@ interface AdminPerson {
   joinedAt: string;
 }
 
+interface AdminRefundRequest {
+  paymentRowId: string;
+  paymentId: string | null;
+  amountInr: number;
+  why: "cancelled" | "no_place" | "by_us";
+  reason: string | null;
+  requestedAt: string;
+  paidAt: string | null;
+  email: string;
+  firstName: string | null;
+  phone: string | null;
+  slot: CrewSlotView;
+}
+
 interface AdminCrewsResponse {
+  refundRequests: AdminRefundRequest[];
   slots: AdminSlot[];
   people: AdminPerson[];
+}
+
+const WHY_LABEL: Record<AdminRefundRequest["why"], string> = {
+  cancelled: "Freed their seat 48+ hours before",
+  no_place: "Paid after the Saturday filled up",
+  by_us: "Refund by the team",
+};
+
+function rupees(amountInr: number): string {
+  return `\u20b9${amountInr.toLocaleString("en-IN")}`;
+}
+
+/** "27 Dec, 4:05 pm" in Mumbai time. */
+function shortTime(iso: string): string {
+  return new Date(iso).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 type Load =
@@ -52,8 +88,10 @@ type Load =
 
 const SEAT_STATUSES: CrewSeatStatusView[] = ["REQUESTED", "HELD", "CONFIRMED", "CANCELLED", "ATTENDED", "NO_SHOW"];
 
-const PAYMENT_LABEL: Record<NonNullable<AdminSeatPerson["payment"]>["status"], string> = {
+const PAYMENT_LABEL: Record<CrewSeatPaymentStatusView, string> = {
   PAID: "Paid",
+  REFUND_REQUESTED: "Refund waiting for approval",
+  REFUND_DECLINED: "Refund declined",
   REFUND_PENDING: "Refund on its way",
   REFUNDED: "Refunded",
   REFUND_FAILED: "Refund failed: refund by hand in Dodo",
@@ -61,7 +99,7 @@ const PAYMENT_LABEL: Record<NonNullable<AdminSeatPerson["payment"]>["status"], s
 
 /** "Paid ₹1,499", "Held, not paid", "Not paid". */
 function paymentText(p: AdminSeatPerson): string {
-  if (p.payment) return `${PAYMENT_LABEL[p.payment.status]} \u20b9${p.payment.amountInr.toLocaleString("en-IN")}`;
+  if (p.payment) return `${PAYMENT_LABEL[p.payment.status]} ${rupees(p.payment.amountInr)}`;
   if (p.status === "HELD") {
     return p.holdExpiresAt && new Date(p.holdExpiresAt).getTime() > Date.now() ? "Held, paying now" : "Not paid; hold ran out";
   }
@@ -125,7 +163,7 @@ async function fetchAdminCrews(signal?: AbortSignal): Promise<Load | null> {
     if (!res.ok || !json.slots || !json.people) {
       return { status: "error", message: json.error || "Couldn't load crews." };
     }
-    return { status: "ready", data: { slots: json.slots, people: json.people } };
+    return { status: "ready", data: { refundRequests: json.refundRequests ?? [], slots: json.slots, people: json.people } };
   } catch {
     return signal?.aborted ? null : { status: "error", message: "Couldn't reach the server." };
   }
@@ -136,6 +174,7 @@ function Console() {
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [refundAsk, setRefundAsk] = useState<string | null>(null);
+  const [decisionAsk, setDecisionAsk] = useState<{ id: string; kind: "approve" | "decline" } | null>(null);
 
   const [date, setDate] = useState("");
   const [time, setTime] = useState("11:00");
@@ -229,7 +268,7 @@ function Console() {
     );
   }
 
-  const { slots, people } = load.data;
+  const { refundRequests, slots, people } = load.data;
   const field = "block h-10 w-full border border-border-archival bg-surface px-2 text-sm text-ink";
 
   return (
@@ -244,6 +283,95 @@ function Console() {
           {feedback.text}
         </p>
       )}
+
+      <section aria-labelledby="refunds-heading" className="border border-ink bg-surface p-4 sm:p-5">
+        <h2 id="refunds-heading" className="text-lg font-semibold text-ink">
+          Refunds to approve ({refundRequests.length})
+        </h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          No refund goes out until you approve it here. Approving sends the full amount back through Dodo and emails the
+          person; declining keeps the money paid and emails them that it wasn&apos;t approved.
+        </p>
+        {refundRequests.length === 0 ? (
+          <p className="mt-3 text-sm text-ink-muted">Nothing waiting.</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {refundRequests.map((r) => {
+              const asking = decisionAsk?.id === r.paymentRowId ? decisionAsk.kind : null;
+              const busy = saving === `decide-${r.paymentRowId}`;
+              return (
+                <li key={r.paymentRowId} className="border border-border-archival p-3 sm:p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1 text-sm">
+                      <p className="font-semibold text-ink">
+                        {r.firstName ?? "\u2014"} &middot; {rupees(r.amountInr)} &middot; {WHY_LABEL[r.why]}
+                      </p>
+                      <p className="break-all text-ink-muted">
+                        {r.email}
+                        {r.phone ? ` \u00b7 ${r.phone}` : ""}
+                      </p>
+                      <p className="text-ink-muted">
+                        {formatCrewTime(r.slot.startsAt)} &middot; {r.slot.formatLabel} &middot; {r.slot.areaLabel}
+                      </p>
+                      <p className="text-xs text-ink-muted">
+                        Asked {shortTime(r.requestedAt)}
+                        {r.paidAt ? ` \u00b7 paid ${shortTime(r.paidAt)}` : ""}
+                        {r.paymentId ? (
+                          <>
+                            {" \u00b7 Dodo payment "}
+                            <span className="font-mono-data break-all">{r.paymentId}</span>
+                          </>
+                        ) : null}
+                      </p>
+                    </div>
+                    {asking ? (
+                      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Confirm for ${r.firstName ?? r.email}`}>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void act(
+                              `decide-${r.paymentRowId}`,
+                              { action: asking === "approve" ? "APPROVE_REFUND" : "DECLINE_REFUND", paymentRowId: r.paymentRowId },
+                              asking === "approve" ? `Refund of ${rupees(r.amountInr)} approved and sent to Dodo.` : "Refund declined."
+                            ).then(() => setDecisionAsk(null))
+                          }
+                          className={`inline-flex min-h-9 items-center gap-2 px-3 text-xs font-semibold disabled:opacity-60 ${
+                            asking === "approve" ? "bg-ink text-canvas hover:bg-ink/85" : "border border-terracotta-strong text-terracotta-strong"
+                          }`}
+                        >
+                          {busy && <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />}
+                          {asking === "approve" ? `Yes, refund ${rupees(r.amountInr)}` : "Yes, decline"}
+                        </button>
+                        <button type="button" onClick={() => setDecisionAsk(null)} className="min-h-9 px-1 text-xs underline">
+                          Not now
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setDecisionAsk({ id: r.paymentRowId, kind: "approve" })}
+                          className="min-h-9 bg-ink px-3 text-xs font-semibold text-canvas hover:bg-ink/85"
+                        >
+                          Approve refund
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDecisionAsk({ id: r.paymentRowId, kind: "decline" })}
+                          className="min-h-9 border border-ink px-3 text-xs font-semibold text-ink hover:bg-ink hover:text-canvas"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <section aria-labelledby="open-heading" className="border border-border-archival bg-surface p-4 sm:p-5">
         <h2 id="open-heading" className="text-lg font-semibold text-ink">
@@ -385,7 +513,7 @@ function Console() {
                               className={`${cell} ${p.payment?.status === "REFUND_FAILED" ? "font-semibold text-terracotta-strong" : p.payment?.status === "PAID" ? "text-sage" : ""}`}
                             >
                               {paymentText(p)}
-                              {p.payment?.status === "PAID" &&
+                              {(p.payment?.status === "PAID" || p.payment?.status === "REFUND_DECLINED") &&
                                 (refundAsk === p.seatId ? (
                                   <span className="mt-1 flex flex-wrap gap-2">
                                     <button
@@ -395,7 +523,7 @@ function Console() {
                                         void act(
                                           `refund-${p.seatId}`,
                                           { action: "REFUND_SEAT", seatId: p.seatId },
-                                          "Seat freed and a full refund started."
+                                          "Seat freed and a full refund sent to Dodo."
                                         ).then(() => setRefundAsk(null))
                                       }
                                       className="min-h-8 bg-ink px-2 text-xs font-semibold text-canvas disabled:opacity-60"
@@ -520,7 +648,7 @@ export function AdminCrews() {
         </Link>
         <h1 className="font-serif-display text-4xl text-ink sm:text-5xl">Crews</h1>
         <p className="text-sm text-ink-muted">
-          Open Saturdays, see who paid for a seat, set seat status after the day, and download everyone who joined. Paid seats confirm themselves; refunds go back automatically.
+          Open Saturdays, see who paid for a seat, set seat status after the day, and download everyone who joined. Paid seats confirm themselves. No refund goes out until an admin approves it here.
         </p>
       </div>
 

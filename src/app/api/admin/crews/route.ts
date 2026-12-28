@@ -4,7 +4,7 @@ import { CrewSeatStatus } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { CREW_AREAS, CREW_DRINKS_MIN_AGE, CREW_FORMATS, CREW_MIN_AGE } from "@/lib/crews/quiz";
-import { CrewPaymentError, refundSeatByTeam } from "@/lib/crews/payments";
+import { CrewPaymentError, approveCrewRefund, declineCrewRefund, listCrewRefundRequests, refundSeatByTeam } from "@/lib/crews/payments";
 import { isHoldingSeat } from "@/lib/crews/rules";
 import { toSlotView } from "@/lib/crews/server";
 
@@ -24,6 +24,9 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("SET_SLOT_OPEN"), slotId: z.string().min(1), isOpen: z.boolean() }),
   /** Full refund by us: couldn't place them, or the Saturday was cancelled or moved. Frees the seat. */
   z.object({ action: z.literal("REFUND_SEAT"), seatId: z.string().min(1) }),
+  /** Every refund a member is due waits here: approving sends it to Dodo, declining keeps the money paid. */
+  z.object({ action: z.literal("APPROVE_REFUND"), paymentRowId: z.string().min(1) }),
+  z.object({ action: z.literal("DECLINE_REFUND"), paymentRowId: z.string().min(1) }),
   z.object({
     action: z.literal("SET_SEAT_STATUS"),
     seatId: z.string().min(1),
@@ -31,19 +34,19 @@ const actionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
-async function requireAdmin() {
+async function requireAdmin(): Promise<{ refused: NextResponse } | { refused: null; email: string }> {
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (user.role !== "ADMIN") return NextResponse.json({ error: "Admin role required." }, { status: 403 });
-  return null;
+  if (!user) return { refused: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
+  if (user.role !== "ADMIN") return { refused: NextResponse.json({ error: "Admin role required." }, { status: 403 }) };
+  return { refused: null, email: user.email ?? user.id };
 }
 
 export async function GET() {
   try {
-    const refused = await requireAdmin();
-    if (refused) return refused;
+    const admin = await requireAdmin();
+    if (admin.refused) return admin.refused;
 
-    const [slots, profiles] = await Promise.all([
+    const [slots, profiles, refundRequests] = await Promise.all([
       prisma.crewSlot.findMany({
         where: { startsAt: { gt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
         include: {
@@ -61,9 +64,11 @@ export async function GET() {
         orderBy: { createdAt: "desc" },
         take: 500,
       }),
+      listCrewRefundRequests(),
     ]);
 
     return NextResponse.json({
+      refundRequests,
       slots: slots.map((slot) => ({
         ...toSlotView(slot, slot.crewSeats.filter((s) => isHoldingSeat(s)).length),
         isOpen: slot.isOpen,
@@ -102,8 +107,8 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const refused = await requireAdmin();
-    if (refused) return refused;
+    const admin = await requireAdmin();
+    if (admin.refused) return admin.refused;
 
     const parsed = actionSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
@@ -135,17 +140,33 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    const dodoRefused = () =>
+      NextResponse.json({ error: "Dodo didn't accept the refund. Refund it by hand in the Dodo dashboard." }, { status: 502 });
+    const alreadyDecided = () =>
+      NextResponse.json({ error: "Someone already approved or declined this refund. The page is up to date now." }, { status: 409 });
+
     if (a.action === "REFUND_SEAT") {
       try {
-        const refund = await refundSeatByTeam(a.seatId);
-        if (refund === "failed") {
-          return NextResponse.json({ error: "Dodo didn't accept the refund. Refund it by hand in the Dodo dashboard." }, { status: 502 });
-        }
+        const refund = await refundSeatByTeam({ seatId: a.seatId, adminEmail: admin.email });
+        if (refund === "failed") return dodoRefused();
         return NextResponse.json({ ok: true, refund });
       } catch (err) {
         if (err instanceof CrewPaymentError) return NextResponse.json({ error: err.message }, { status: err.status });
         throw err;
       }
+    }
+
+    if (a.action === "APPROVE_REFUND") {
+      const refund = await approveCrewRefund({ paymentRowId: a.paymentRowId, adminEmail: admin.email });
+      if (refund === "already") return alreadyDecided();
+      if (refund === "failed") return dodoRefused();
+      return NextResponse.json({ ok: true, refund });
+    }
+
+    if (a.action === "DECLINE_REFUND") {
+      const refund = await declineCrewRefund({ paymentRowId: a.paymentRowId, adminEmail: admin.email });
+      if (refund === "already") return alreadyDecided();
+      return NextResponse.json({ ok: true, refund });
     }
 
     await prisma.crewSeat.update({ where: { id: a.seatId }, data: { status: a.status as CrewSeatStatus } });

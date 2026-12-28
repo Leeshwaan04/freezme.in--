@@ -233,10 +233,10 @@ export function JoinFlow({ initialSlotId, returned = null }: { initialSlotId: st
             setChecking(null);
             return;
           }
-          if (outcome === "refunded") {
+          if (outcome === "not_placed") {
             setPay(null);
             setSlotNotice(
-              "Your payment came through after that Saturday filled up, so we’re refunding it in full. Pick another Saturday, or join the list for the next one."
+              `Your payment came through after that Saturday filled up, so we couldn’t keep your seat. Your ${CREW_SEAT_PRICE_LABEL} is refunded in full once our team approves it; we’ll email you. Pick another Saturday, or join the list for the next one.`
             );
             setDraft((d) => ({ ...d, slotId: null, slotChosen: false, step: "slot" }));
             setChecking(null);

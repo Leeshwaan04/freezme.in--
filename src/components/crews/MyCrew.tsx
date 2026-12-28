@@ -35,6 +35,8 @@ function statusOf(seat: CrewSeatView, now: number): StatusLook {
       if (seat.payment?.status === "REFUNDED") return { ...MUTED, label: `Cancelled \u00b7 ${CREW_SEAT_PRICE_LABEL} refunded` };
       if (seat.payment?.status === "REFUND_PENDING") return { ...MUTED, label: `Cancelled \u00b7 refund of ${CREW_SEAT_PRICE_LABEL} on its way` };
       if (seat.payment?.status === "REFUND_FAILED") return { ...MUTED, label: "Cancelled \u00b7 we\u2019re sorting out your refund and will email you" };
+      if (seat.payment?.status === "REFUND_REQUESTED") return { ...MUTED, label: `Cancelled \u00b7 refund of ${CREW_SEAT_PRICE_LABEL} waiting for our team to approve it` };
+      if (seat.payment?.status === "REFUND_DECLINED") return { ...MUTED, label: "Cancelled \u00b7 refund not approved; we emailed you about it" };
       return { ...MUTED, label: "Cancelled" };
     case "ATTENDED":
       return { label: "You went", dot: "bg-ink", text: "text-ink" };
@@ -44,9 +46,8 @@ function statusOf(seat: CrewSeatView, now: number): StatusLook {
 }
 
 const FREED: Record<CrewCancelResponse["refund"], string> = {
-  started: `Your seat is free for someone else. Your refund of ${CREW_SEAT_PRICE_LABEL} is on its way to the account you paid from.`,
+  requested: `Your seat is free for someone else. Your refund of ${CREW_SEAT_PRICE_LABEL} is with our team: once they approve it, it goes back to the account you paid from, and we\u2019ll email you.`,
   too_late: `Your seat is free for someone else. It was less than ${CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, so it isn\u2019t refunded.`,
-  failed: "Your seat is free for someone else. We couldn\u2019t start your refund automatically; we\u2019ll sort it out and email you.",
   none: "Your seat is free for someone else. Thanks for letting us know.",
 };
 
@@ -203,7 +204,7 @@ function SeatRow({
                 {!paidSeat
                   ? "You haven\u2019t paid for it, so there\u2019s nothing to refund."
                   : refundable
-                    ? `It\u2019s at least ${CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, so we refund your ${CREW_SEAT_PRICE_LABEL} in full.`
+                    ? `It\u2019s at least ${CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, so your ${CREW_SEAT_PRICE_LABEL} is refunded in full once our team approves it.`
                     : `It\u2019s less than ${CREW_REFUND_CUTOFF_HOURS} hours before the Saturday, so the seat can\u2019t be refunded.`}
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3">

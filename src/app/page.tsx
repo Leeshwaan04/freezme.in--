@@ -88,7 +88,7 @@ const FAQ = [
   },
   {
     q: "Can I get a refund?",
-    a: `Yes, in full, if we can\u2019t place you in a crew, if we cancel or move the Saturday, or if you cancel at least ${CREW_REFUND_CUTOFF_HOURS} hours before it starts. After that, the seat can\u2019t be refunded.`,
+    a: `Yes, in full, if we can\u2019t place you in a crew, if we cancel or move the Saturday, or if you cancel at least ${CREW_REFUND_CUTOFF_HOURS} hours before it starts; after that, the seat can\u2019t be refunded. Our team approves each refund, then it goes back to the account you paid from.`,
   },
   {
     q: "Where do crews meet?",
